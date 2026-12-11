@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Security model · Wharf</title>
+<meta name="description" content="How Wharf handles accounts, roles, personal and scoped tokens, engine-enforced read-only access, network exposure, TLS and the audit log.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/security/">
+<meta property="og:title" content="Security model">
+<meta property="og:description" content="How Wharf handles accounts, roles, personal and scoped tokens, engine-enforced read-only access, network exposure, TLS and the audit log.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/security/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Security","description":"How Wharf handles accounts, roles, personal and scoped tokens, engine-enforced read-only access, network exposure, TLS and the audit log.","url":"https://wharf.drk1rd.com/docs/security/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Security","item":"https://wharf.drk1rd.com/docs/security/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/" aria-current="page">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Security</span></nav>
+    <article class="prose">
+      <h1>Security</h1>
+      
+      <p>Wharf controls Docker on the host it runs on. Treat access to Wharf like SSH access to that machine: only give it to people you&#39;d trust with that.</p>
+<h2 id="accounts-and-roles"><a class="anchor" href="#accounts-and-roles" aria-hidden="true">#</a>Accounts and roles</h2>
+<ul>
+<li>A fresh Wharf does nothing until a <strong>superadmin</strong> account is created on its first screen. There&#39;s no anonymous mode.</li>
+<li>Later accounts are regular users. They see and manage only the databases they created. Superadmins see everything and manage users in <strong>Settings → Users</strong>.</li>
+<li>Passwords are hashed with scrypt. Sessions are random 256-bit tokens in an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie, <code>Secure</code> when <code>WHARF_COOKIE_SECURE=true</code>. They expire after 30 days.</li>
+<li>A database&#39;s existence isn&#39;t leaked: someone without access gets a 404, not a 403.</li>
+</ul>
+<h2 id="tokens"><a class="anchor" href="#tokens" aria-hidden="true">#</a>Tokens</h2>
+<div class="table"><table><thead><tr><th>Token</th><th>Prefix</th><th>Acts as</th><th>Use it for</th></tr></thead><tbody><tr><td>Personal access token</td><td><code>wpat_</code></td><td>you; can be <strong>read-only</strong></td><td>the CLI, scripts, MCP clients</td></tr><tr><td>Instance token</td><td><code>wst_</code></td><td>one database; <code>read</code> or <code>write</code></td><td>an app or CI job that should touch only that database</td></tr><tr><td><code>WHARF_TOKEN</code></td><td>any</td><td>admin</td><td>automation that manages the whole deployment</td></tr></tbody></table></div>
+<p>Send any of them as <code>Authorization: Bearer &lt;token&gt;</code> or <code>x-wharf-token: &lt;token&gt;</code>. Only a SHA-256 hash of personal and instance tokens is stored, so each is shown once. Revocation is immediate, and deleting a user revokes their tokens.</p>
+<p><strong>Read-only means read-only.</strong> A read-only credential is refused on every mutating route by a global check, in addition to each route&#39;s own check. Its queries run through the engine&#39;s own read-only mode: Postgres <code>READ ONLY</code> transactions over the extended query protocol, MySQL read-only transactions plus a statement allowlist, ClickHouse <code>readonly=1</code>, a Redis read-command allowlist, and MongoDB <code>find()</code>. The same path runs <strong>Ask your data</strong>, so a model can&#39;t be talked into writing, whatever SQL it produces.</p>
+<h2 id="network-exposure"><a class="anchor" href="#network-exposure" aria-hidden="true">#</a>Network exposure</h2>
+<p>Each database publishes one port from <code>WHARF_PORT_RANGE</code> on <code>WHARF_BIND_ADDRESS</code>:</p>
+<ul>
+<li><code>0.0.0.0</code> (default): reachable by anything that can reach the host, protected by a random 24-character password per database and, if enabled, TLS. Restrict the range with your firewall or security group.</li>
+<li><code>127.0.0.1</code>: reachable only from the host. Clients connect over SSH tunnels, Tailscale or WireGuard. The control plane still reaches databases over the private <code>wharf</code> Docker network.</li>
+</ul>
+<p>The web UI and API should sit behind HTTPS (see <a href="/docs/install/#https-and-a-domain">Install</a>). Database traffic doesn&#39;t go through that proxy.</p>
+<h2 id="tls-for-database-connections"><a class="anchor" href="#tls-for-database-connections" aria-hidden="true">#</a>TLS for database connections</h2>
+<p>Postgres, MySQL and MongoDB can require TLS, chosen when a database is created (the deployment default is in Settings). Wharf creates its own CA on first use and issues each database a certificate for the public host. Connection strings ask for encryption (<code>sslmode=require</code> and equivalents). Download the CA from Settings to verify certificates fully. Redis and ClickHouse don&#39;t support TLS in Wharf yet.</p>
+<h2 id="audit-log"><a class="anchor" href="#audit-log" aria-hidden="true">#</a>Audit log</h2>
+<p>Every mutating action is recorded against the database with who did it: create, delete, resize, stop, start, TTL changes, backups, restores, downloads, token mint and revoke, imports, queries from the editor, and every MCP write. Entries survive the database being deleted.</p>
+<h2 id="reporting-a-vulnerability"><a class="anchor" href="#reporting-a-vulnerability" aria-hidden="true">#</a>Reporting a vulnerability</h2>
+<p>Please don&#39;t open a public issue. See <a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/api/"><span>Previous</span>API</a><a class="next" href="/docs/operations/"><span>Next</span>Operations</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/security.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#accounts-and-roles">Accounts and roles</a></li><li><a href="#tokens">Tokens</a></li><li><a href="#network-exposure">Network exposure</a></li><li><a href="#tls-for-database-connections">TLS for database connections</a></li><li><a href="#audit-log">Audit log</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

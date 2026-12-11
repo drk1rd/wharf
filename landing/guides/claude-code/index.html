@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Give Claude Code its own databases, on your own server · Wharf</title>
+<meta name="description" content="Connect Claude Code to Wharf over MCP so it can describe schemas, query read-only, and spin up throwaway Postgres, MySQL or Redis databases that delete themselves.">
+<link rel="canonical" href="https://wharf.drk1rd.com/guides/claude-code/">
+<meta property="og:title" content="Give Claude Code its own databases, on your own server">
+<meta property="og:description" content="Connect Claude Code to Wharf over MCP so it can describe schemas, query read-only, and spin up throwaway Postgres, MySQL or Redis databases that delete themselves.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/guides/claude-code/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"Give Claude Code its own databases","description":"Connect Claude Code to Wharf over MCP so it can describe schemas, query read-only, and spin up throwaway Postgres, MySQL or Redis databases that delete themselves.","url":"https://wharf.drk1rd.com/guides/claude-code/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://wharf.drk1rd.com/guides/"},{"@type":"ListItem","position":3,"name":"Give Claude Code its own databases","item":"https://wharf.drk1rd.com/guides/claude-code/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/">Docs</a><a href="/guides/" aria-current="page">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Guides"><p>Guides</p><ul><li><a href="/guides/claude-code/" aria-current="page">Give Claude Code its own databases</a></li><li><a href="/guides/pr-preview-databases/">A database per pull request</a></li><li><a href="/guides/r2-backups/">Offsite backups to Cloudflare R2</a></li><li><a href="/guides/pgvector/">Self-hosted pgvector for RAG</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/guides/">Guides</a> / <span>Give Claude Code its own databases</span></nav>
+    <article class="prose">
+      <h1>Give Claude Code its own databases</h1>
+      
+      <p>Coding agents are better when they can look at real data and try things against a real database. Hosted options (Neon, Prisma Postgres, Supabase) give agents databases in someone else&#39;s cloud. With Wharf they get them on your server, read-only by default, with every write in an audit log.</p>
+<h2 id="1-make-a-token"><a class="anchor" href="#1-make-a-token" aria-hidden="true">#</a>1. Make a token</h2>
+<p>In Wharf, open <strong>Settings → Access tokens &amp; AI agents</strong>, name the token <code>claude-code</code>, and leave <strong>Read-only</strong> on. Or from a terminal signed in to Wharf:</p>
+<div class="code"><pre><code class="lang-bash">npx wharfdb mcp</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Either gives you a ready-to-run line:</p>
+<div class="code"><pre><code class="lang-bash">claude mcp add --transport http wharf https://wharf.example.com/mcp \
+  --header &quot;Authorization: Bearer wpat_...&quot;</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Run it once. <code>claude mcp list</code> should show <code>wharf</code> as connected.</p>
+<h2 id="2-ask-about-your-data"><a class="anchor" href="#2-ask-about-your-data" aria-hidden="true">#</a>2. Ask about your data</h2>
+<p>With a read-only token, Claude sees nine tools: <code>list_databases</code>, <code>get_database</code>, <code>describe_schema</code>, <code>run_query</code>, <code>query_insights</code>, <code>get_metrics</code>, <code>get_logs</code>, <code>list_backups</code> and <code>list_engines</code>. Try:</p>
+<blockquote>
+<p>Which of my databases has the most rows in <code>orders</code>, and what are the five slowest queries on it?</p>
+</blockquote>
+<p>Claude calls <code>list_databases</code>, <code>describe_schema</code> and <code>run_query</code>, then <code>query_insights</code>. Every query runs inside the database&#39;s own read-only mode. A Postgres <code>READ ONLY</code> transaction rejects <code>DELETE</code>, and <code>SELECT 1; COMMIT; DROP TABLE</code> is refused before it runs, so nothing changes whatever SQL the model writes.</p>
+<h2 id="3-let-it-build-safely"><a class="anchor" href="#3-let-it-build-safely" aria-hidden="true">#</a>3. Let it build, safely</h2>
+<p>For development work, make a second token with <strong>Read-only</strong> off:</p>
+<div class="code"><pre><code class="lang-bash">npx wharfdb mcp --write</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Now Claude also has <code>create_database</code>, <code>branch_database</code>, <code>create_backup</code> and <code>delete_database</code>. Two habits keep this tidy:</p>
+<ul>
+<li><strong>Ask for a TTL.</strong> &quot;Create a Postgres with pgvector for this experiment, delete it after two hours.&quot; Claude passes <code>ttl_minutes: 120</code>, and Wharf deletes it on time even if the session ends.</li>
+<li><strong>Branch before migrating.</strong> &quot;Branch <code>app-db</code>, run the migration on the branch, and show me the schema diff.&quot; The original isn&#39;t touched until you say so.</li>
+</ul>
+<p><code>delete_database</code> requires the agent to repeat the database&#39;s exact name, and every write shows up in that database&#39;s Activity log as <code>mcp.create</code>, <code>mcp.branch</code>, <code>mcp.query</code> or <code>mcp.delete</code>.</p>
+<h2 id="4-lock-it-down-further"><a class="anchor" href="#4-lock-it-down-further" aria-hidden="true">#</a>4. Lock it down further</h2>
+<ul>
+<li>Set <code>WHARF_MCP_ALLOW_WRITES=false</code> to refuse write queries over MCP for every token, while still allowing agents to create and branch.</li>
+<li>Give an agent an <strong>instance token</strong> (Advanced → Access) instead, to limit it to one database.</li>
+<li>Revoke a token from Settings and it stops working on the next request.</li>
+</ul>
+<p>The same setup works for Cursor, Codex, Windsurf and any client that speaks MCP over Streamable HTTP. See the <a href="/docs/mcp/">MCP reference</a>.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><span></span><a class="next" href="/guides/pr-preview-databases/"><span>Next</span>A database per pull request</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/tools/sitegen/pages/guides-claude-code.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#1-make-a-token">1. Make a token</a></li><li><a href="#2-ask-about-your-data">2. Ask about your data</a></li><li><a href="#3-let-it-build-safely">3. Let it build, safely</a></li><li><a href="#4-lock-it-down-further">4. Lock it down further</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

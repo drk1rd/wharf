@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Self-hosted pgvector for RAG in one command · Wharf</title>
+<meta name="description" content="Run Postgres 17 with pgvector on your own server with Wharf, store embeddings, and run similarity search, with backups and a data browser included.">
+<link rel="canonical" href="https://wharf.drk1rd.com/guides/pgvector/">
+<meta property="og:title" content="Self-hosted pgvector for RAG in one command">
+<meta property="og:description" content="Run Postgres 17 with pgvector on your own server with Wharf, store embeddings, and run similarity search, with backups and a data browser included.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/guides/pgvector/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"Self-hosted pgvector for RAG","description":"Run Postgres 17 with pgvector on your own server with Wharf, store embeddings, and run similarity search, with backups and a data browser included.","url":"https://wharf.drk1rd.com/guides/pgvector/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://wharf.drk1rd.com/guides/"},{"@type":"ListItem","position":3,"name":"Self-hosted pgvector for RAG","item":"https://wharf.drk1rd.com/guides/pgvector/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/">Docs</a><a href="/guides/" aria-current="page">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Guides"><p>Guides</p><ul><li><a href="/guides/claude-code/">Give Claude Code its own databases</a></li><li><a href="/guides/pr-preview-databases/">A database per pull request</a></li><li><a href="/guides/r2-backups/">Offsite backups to Cloudflare R2</a></li><li><a href="/guides/pgvector/" aria-current="page">Self-hosted pgvector for RAG</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/guides/">Guides</a> / <span>Self-hosted pgvector for RAG</span></nav>
+    <article class="prose">
+      <h1>Self-hosted pgvector for RAG</h1>
+      
+      <p>Most retrieval-augmented generation (RAG) apps don&#39;t need a separate vector database. Postgres with pgvector stores embeddings next to the rows they describe, filters with ordinary SQL, and backs up with everything else.</p>
+<h2 id="create-it"><a class="anchor" href="#create-it" aria-hidden="true">#</a>Create it</h2>
+<div class="code"><pre><code class="lang-bash">npx wharfdb create postgres --flavor pgvector --name rag --env &gt;&gt; .env</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Or choose <strong>pgvector</strong> under <strong>Extensions</strong> in the create form. Wharf runs the official <code>pgvector/pgvector</code> image and creates the <code>vector</code> extension for you.</p>
+<h2 id="store-and-search"><a class="anchor" href="#store-and-search" aria-hidden="true">#</a>Store and search</h2>
+<div class="code"><pre><code class="lang-sql">CREATE TABLE chunks (
+  id bigserial PRIMARY KEY,
+  doc_id text NOT NULL,
+  content text NOT NULL,
+  embedding vector(1536) NOT NULL
+);
+
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- nearest 5 chunks to a query embedding, optionally filtered
+SELECT doc_id, content, 1 - (embedding &lt;=&gt; $1) AS similarity
+FROM chunks
+WHERE doc_id = ANY($2)
+ORDER BY embedding &lt;=&gt; $1
+LIMIT 5;</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Run these in <strong>Data → Query</strong>, or from your app with <code>DATABASE_URL</code>.</p>
+<h2 id="keep-it-healthy"><a class="anchor" href="#keep-it-healthy" aria-hidden="true">#</a>Keep it healthy</h2>
+<ul>
+<li><strong>Insights</strong> shows whether similarity queries are using the HNSW index. A sequential scan shows up as a slow, expensive query.</li>
+<li><strong>Resize live</strong>: HNSW builds want memory. Raise the database&#39;s memory in <strong>Advanced → Overview</strong> before a big index build, and lower it after. There&#39;s no restart.</li>
+<li><strong>Back up offsite</strong>: embeddings are expensive to recompute. Turn on a schedule and <a href="/guides/r2-backups/">R2 backups</a>.</li>
+<li><strong>Experiment on a branch</strong>: trying a different index (<code>ivfflat</code> and <code>lists</code>, or HNSW&#39;s <code>m</code> and <code>ef_construction</code>)? Branch first, then compare <code>EXPLAIN ANALYZE</code> on both.</li>
+</ul>
+<p>PostGIS and TimescaleDB are flavors too, if your retrieval also filters by location or time.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/guides/r2-backups/"><span>Previous</span>Offsite backups to Cloudflare R2</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/tools/sitegen/pages/guides-pgvector.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#create-it">Create it</a></li><li><a href="#store-and-search">Store and search</a></li><li><a href="#keep-it-healthy">Keep it healthy</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

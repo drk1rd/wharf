@@ -1,0 +1,34 @@
+# Wharf
+
+> Wharf is an open-source (Apache-2.0), self-hosted database platform. It creates PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases on your own server with Docker, hands back a connection URL, and gives each one a data browser, query editor, slow-query insights, scheduled and offsite (S3/R2/B2) backups, branches, throwaway databases with a TTL, scoped tokens and an audit log. It includes an MCP server so AI agents such as Claude Code can describe, query (read-only by default, enforced by the database), create and branch databases.
+
+Current release: v0.2.0. Source: https://github.com/drk1rd/wharf. Install: `curl -fsSL https://wharf.drk1rd.com/install.sh | sh`. CLI: `npx wharfdb`.
+
+## Docs
+
+- [Install Wharf](https://wharf.drk1rd.com/docs/install/): Install Wharf with one command or Docker Compose on Linux, macOS or a Raspberry Pi, put it behind HTTPS, and upgrade in place.
+- [Configuration](https://wharf.drk1rd.com/docs/configuration/): Every Wharf environment variable and its default: network and ports, capacity limits, offsite backups, MCP, metrics and alerts.
+- [Engines](https://wharf.drk1rd.com/docs/engines/): The database engines and versions Wharf runs, Postgres flavors with pgvector, PostGIS and TimescaleDB, connection URLs, fixed ports and resources.
+- [CLI](https://wharf.drk1rd.com/docs/cli/): Create, branch, query and connect to databases from the terminal with the wharf CLI: npx wharfdb, TTLs, read-only queries, tokens and MCP setup.
+- [MCP: databases for AI agents](https://wharf.drk1rd.com/docs/mcp/): Connect Claude Code, Cursor or any MCP client to Wharf. Thirteen tools, read-only by default and enforced by the database, with every write audited.
+- [Branches and throwaway databases](https://wharf.drk1rd.com/docs/branching/): Branch a database into an independent copy, give any database a TTL so it deletes itself, and create a database per pull request.
+- [Backups and restore](https://wharf.drk1rd.com/docs/backups/): Scheduled and on-demand backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore and download.
+- [API](https://wharf.drk1rd.com/docs/api/): Wharf's HTTP API: databases, data browsing and queries, the auto-generated table REST API, backups, tokens, MCP and metrics.
+- [Security](https://wharf.drk1rd.com/docs/security/): How Wharf handles accounts, roles, personal and scoped tokens, engine-enforced read-only access, network exposure, TLS and the audit log.
+- [Operations](https://wharf.drk1rd.com/docs/operations/): Prometheus metrics, webhook alerts, slow-query insights, logs, reconciliation and capacity limits for a Wharf deployment.
+- [Roadmap](https://wharf.drk1rd.com/docs/roadmap/): What's next for Wharf: point-in-time recovery, copy-on-write branches, SSO, pooling, more engines.
+
+## Guides
+
+- [Give Claude Code its own databases](https://wharf.drk1rd.com/guides/claude-code/): Connect Claude Code to Wharf over MCP so it can describe schemas, query read-only, and spin up throwaway Postgres, MySQL or Redis databases that delete themselves.
+- [A database per pull request](https://wharf.drk1rd.com/guides/pr-preview-databases/): Branch your staging database for every pull request with Wharf and GitHub Actions, run migrations and tests against real data, and let the branch delete itself.
+- [Offsite backups to Cloudflare R2](https://wharf.drk1rd.com/guides/r2-backups/): Send every Wharf backup of Postgres, MySQL, MongoDB, Redis and ClickHouse to a Cloudflare R2 bucket, with no egress fees, and restore from the bucket after losing the server.
+- [Self-hosted pgvector for RAG](https://wharf.drk1rd.com/guides/pgvector/): Run Postgres 17 with pgvector on your own server with Wharf, store embeddings, and run similarity search, with backups and a data browser included.
+
+## Compare
+
+- [How Wharf compares](https://wharf.drk1rd.com/compare/): Wharf next to the self-hosted tools people use for databases today: Coolify and Dokploy (app platforms), Supabase self-hosted (a Postgres backend), and DbGate (a database client).
+- [Wharf vs Coolify](https://wharf.drk1rd.com/compare/coolify/): Coolify is a self-hosted Heroku that also starts databases. Wharf is only about databases: a data browser, query editor, branching, throwaway databases and an MCP server. How they compare, and how to use both.
+- [Wharf vs Dokploy](https://wharf.drk1rd.com/compare/dokploy/): Dokploy deploys apps and databases on Docker Swarm. Wharf focuses on the database itself, with a data browser, branching, throwaway databases, insights and an MCP server for agents.
+- [Wharf vs self-hosted Supabase](https://wharf.drk1rd.com/compare/supabase/): Supabase is a Postgres backend with auth, storage and a great Studio. Wharf hosts many databases across five engines with branching, TTLs and an MCP server. Which one fits.
+- [Wharf vs DbGate](https://wharf.drk1rd.com/compare/dbgate/): DbGate is a capable web and desktop client for many databases. Wharf also creates, backs up and branches the databases, with an MCP server for agents.

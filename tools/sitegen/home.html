@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{HEAD}}
+<title>Wharf: self-hosted Postgres, MySQL, MongoDB, Redis and ClickHouse, with a data browser and MCP</title>
+<meta name="description" content="Wharf is an open-source, self-hosted database platform. Create Postgres, MySQL, MongoDB, Redis and ClickHouse on your own server, browse and query them, back them up to S3 or R2, branch them, and let AI agents use them safely over MCP.">
+<link rel="canonical" href="https://wharf.drk1rd.com/">
+<meta property="og:title" content="Wharf: databases on your own server, done properly">
+<meta property="og:description" content="Five engines, one place. A URL in seconds, a data browser worth opening, offsite backups, branches, throwaway databases and an MCP server. Open source, Apache-2.0.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wharf.drk1rd.com/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Wharf","description":"Open-source, self-hosted database platform: create PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases with Docker, browse and query them, back them up offsite, branch them, and give AI agents safe access over MCP.","url":"https://wharf.drk1rd.com/","applicationCategory":"DeveloperApplication","applicationSubCategory":"Database platform","operatingSystem":"Linux, macOS, Windows (WSL2), Docker","softwareVersion":"{{VERSION}}","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/drk1rd/wharf","downloadUrl":"https://github.com/drk1rd/wharf/releases","featureList":["PostgreSQL, MySQL, MongoDB, Redis and ClickHouse","pgvector, PostGIS and TimescaleDB","Data browser, filters, inline editing, query editor","MCP server for AI agents, read-only by default","Branches and throwaway databases with a TTL","Scheduled backups to S3, Cloudflare R2, Backblaze B2 and MinIO","Slow-query insights","Prometheus metrics","Scoped tokens and an audit log","Auto-generated REST API per table"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{{FAQ_LD}}]}</script>
+</head>
+<body>
+{{HEADER}}
+
+<main>
+<section class="band hero">
+  <div class="in">
+    <div>
+      <span class="eyebrow">Open source · Apache-2.0 · self-hosted</span>
+      <h1 style="margin-top:18px">Databases on your own server, <em>done properly.</em></h1>
+      <p class="lead">Wharf creates Postgres, MySQL, MongoDB, Redis and ClickHouse on any machine with Docker and hands you a connection URL in seconds. Then it gives every database a data browser, backups that leave the box, branches, and an MCP server your AI agents can use without being able to break anything.</p>
+      <div class="cmd" aria-label="Install command"><span>curl -fsSL https://wharf.drk1rd.com/install.sh | sh</span><button type="button" data-copy="curl -fsSL https://wharf.drk1rd.com/install.sh | sh">Copy</button></div>
+      <div class="actions">
+        <a class="btn primary" href="/docs/install/">Install guide</a>
+        <a class="btn" href="https://github.com/drk1rd/wharf">Source on GitHub</a>
+      </div>
+      <div class="facts"><span><b>5</b> engines, official images</span><span><b>2</b> containers to run it</span><span><b>amd64 + arm64</b></span><span><b>no</b> paid tier</span></div>
+    </div>
+
+    <div>
+      <div class="dock" data-dock>
+        <div class="dock-bar"><i></i><i></i><i></i><span>the dock · db.example.com</span></div>
+        <div class="berths">
+          <div class="berth"></div><div class="berth"></div><div class="berth"></div><div class="berth"></div><div class="berth"></div>
+        </div>
+        <div class="pier"></div>
+        <div class="dock-controls">
+          <button type="button" data-act="postgres">+ Postgres + pgvector</button>
+          <button type="button" data-act="redis">+ Redis for 2h</button>
+          <button type="button" data-act="branch">Branch it</button>
+          <button type="button" data-act="agent">Let an agent in</button>
+          <button type="button" data-act="remove">Remove</button>
+        </div>
+        <pre class="dock-log" aria-live="polite"></pre>
+      </div>
+      <p class="dock-note">Every database gets a berth: its own container, volume and a port that never changes. This is a simulation; the real one is <a href="/docs/install/">one command away</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="in">
+    <div class="engines" aria-label="Engines">
+      <div><b>PostgreSQL</b><span>17 · 16 · 15 · 14<br>+ pgvector, PostGIS, TimescaleDB</span></div>
+      <div><b>MySQL</b><span>8.4 LTS · 8.0</span></div>
+      <div><b>MongoDB</b><span>8 · 7 · 6</span></div>
+      <div><b>Redis</b><span>7 · 6</span></div>
+      <div><b>ClickHouse</b><span>26.3 LTS · 25.8 LTS</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="features">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">What every database gets</span>
+      <h2>The parts the app platforms leave out.</h2>
+      <p class="lead">Coolify and Dokploy start a database container and stop there. Wharf is only about databases, so it keeps going: you can see the data, keep it safe, and hand it out without handing over the keys.</p>
+    </div>
+    <div class="groups">
+      <div class="group">
+        <div><h3>Work with the data</h3><p>One UI for all five engines, from "just show me the rows" to the query editor.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>A data browser worth opening</h3><p>Tables and collections, a filter builder, inline row edits, CSV and JSON import and export.</p></div>
+          <div class="feat"><h3>A real query editor</h3><p>Line numbers, <code>⌘↵</code> to run, per-database history, timings. Read-only mode is enforced by the engine, not by guessing at your SQL.</p></div>
+          <div class="feat"><h3>Insights</h3><p>The queries your database spends the most time on, from <code>pg_stat_statements</code>, <code>performance_schema</code>, ClickHouse's query log or Redis <code>SLOWLOG</code>.</p></div>
+          <div class="feat"><h3>Ask in plain English</h3><p>Bring an OpenRouter key and pick any model. The query it writes always runs read-only.</p></div>
+          <div class="feat"><h3>A REST API per table</h3><p><code>GET/POST/PATCH/DELETE /instances/:id/api/:table</code>, with nothing to write or deploy.</p></div>
+          <div class="feat"><h3>Snippets that fit</h3><p>A connection URL, a <code>.env</code> line and client code for Node, Python, Prisma and Mongoose.</p></div>
+        </div>
+      </div>
+      <div class="group">
+        <div><h3>Keep it safe</h3><p>Backups that leave the machine, and copies you can break.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>Offsite backups</h3><p>Scheduled backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore straight from the bucket.</p></div>
+          <div class="feat"><h3>Branches</h3><p>Copy a database's data into an independent one to test a migration. The dump runs while the branch boots.</p></div>
+          <div class="feat"><h3>Throwaway databases</h3><p><code>--ttl 2h</code> and it deletes itself on time, along with its volume and backups. Made for CI and agents.</p></div>
+          <div class="feat"><h3>Scoped tokens</h3><p>Personal tokens that can be read-only, and instance tokens bound to one database. Hashed, revocable at once.</p></div>
+          <div class="feat"><h3>An audit log</h3><p>Who created, queried, resized, restored, downloaded or deleted what, and when. It outlives the database.</p></div>
+          <div class="feat"><h3>TLS, your own CA</h3><p>Encrypted Postgres, MySQL and MongoDB connections, with a CA you can download to verify fully.</p></div>
+        </div>
+      </div>
+      <div class="group">
+        <div><h3>Run it without babysitting</h3><p>Small enough to understand, careful about the details.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>Ports that never move</h3><p>Each database keeps one port for life, across restarts and reboots, so URLs you've pasted keep working.</p></div>
+          <div class="feat"><h3>Live resize</h3><p>Change CPU and memory on a running database with no restart, under a host-wide budget you set.</p></div>
+          <div class="feat"><h3>Prometheus metrics</h3><p><code>/metrics</code> for every database: up, CPU, memory, network, last backup, offsite or not, expiry.</p></div>
+          <div class="feat"><h3>Private by choice</h3><p>Bind database ports to <code>127.0.0.1</code>. The control plane talks to them over a private Docker network.</p></div>
+          <div class="feat"><h3>Stop and start</h3><p>Park a database you aren't using. Data and port stay where they were.</p></div>
+          <div class="feat"><h3>Runs on a Pi</h3><p>Two small containers, <code>amd64</code> and <code>arm64</code>, one SQLite file for state. Upgrades never touch your data.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="agents">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">For AI agents</span>
+      <h2 style="margin-top:14px">Give Claude Code a database. Not the keys to all of them.</h2>
+      <p class="lead" style="margin-top:16px">Wharf includes an MCP server. Agents can list databases, read schemas, query, check slow queries, and, if you allow it, create throwaway databases and branches. They get this on your server, not in someone else's cloud.</p>
+      <div class="layers">
+        <div class="layer"><b>1</b><div><h3>Read-only tokens hide the write tools</h3><p>An agent with a read-only token never sees <code>create_database</code> or <code>delete_database</code>, and every mutating API route refuses it.</p></div></div>
+        <div class="layer"><b>2</b><div><h3>The database enforces it, not a regex</h3><p>Queries run in a Postgres <code>READ ONLY</code> transaction (one statement, so <code>COMMIT; DROP</code> can't slip through), ClickHouse <code>readonly=1</code>, or a Redis read allowlist.</p></div></div>
+        <div class="layer"><b>3</b><div><h3>Every write is on the record</h3><p><code>mcp.create</code>, <code>mcp.branch</code>, <code>mcp.query</code> and <code>mcp.delete</code> land in the audit log with the token's owner.</p></div></div>
+      </div>
+      <p style="margin-top:28px"><a href="/guides/claude-code/">Set up Claude Code →</a></p>
+    </div>
+    <div>
+<pre class="term"><span class="c-dim">$</span> npx wharfdb mcp
+claude mcp add --transport http wharf https://db.example.com/mcp \
+  --header "Authorization: Bearer wpat_6c1f…"
+
+<span class="c-dim">claude ›</span> spin up a postgres with pgvector for this
+         experiment and get rid of it tonight
+
+<span class="c-dim">  mcp</span> create_database(engine: <span class="c-key">"postgres"</span>,
+       flavor: <span class="c-key">"pgvector"</span>, ttl_minutes: <span class="c-amb">480</span>)
+<span class="c-ok">  → rag-scratch · running · deletes itself in 8h</span>
+
+<span class="c-dim">claude ›</span> what's the slowest query on app-db?
+
+<span class="c-dim">  mcp</span> query_insights(database: <span class="c-key">"app-db"</span>)
+<span class="c-ok">  → SELECT * FROM orders WHERE customer_id = $1
+    9,812 calls · 41.3 ms mean</span>
+<span class="c-dim">claude ›</span> orders has no index on customer_id; want me to
+         try one on a branch first?</pre>
+      <div class="table" style="margin-top:20px">
+        <table><thead><tr><th>Tool</th><th>Read-only token</th></tr></thead><tbody>
+          <tr><td><code>list_databases</code> <code>get_database</code> <code>describe_schema</code></td><td class="y">yes</td></tr>
+          <tr><td><code>run_query</code> <code>query_insights</code> <code>get_metrics</code> <code>get_logs</code> <code>list_backups</code></td><td class="y">yes</td></tr>
+          <tr><td><code>create_database</code> <code>branch_database</code> <code>create_backup</code></td><td class="n">hidden</td></tr>
+          <tr><td><code>delete_database</code> (must repeat the name)</td><td class="n">hidden</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="cli">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">CLI</span>
+      <h2 style="margin-top:14px">Everything from the terminal, too.</h2>
+      <p class="lead" style="margin-top:16px"><code>npx wharfdb</code> takes a name or an id everywhere, prints <code>DATABASE_URL=</code> lines you can append to <code>.env</code>, and speaks <code>--json</code> for scripts. A <a href="/guides/pr-preview-databases/">database per pull request</a> is three lines of CI.</p>
+      <p style="margin-top:20px"><a href="/docs/cli/">CLI reference →</a></p>
+    </div>
+<pre class="term"><span class="c-dim">$</span> wharf create postgres --flavor postgis --env &gt;&gt; .env
+<span class="c-dim">$</span> wharf branch app-db --name pr-482 --ttl 1d
+<span class="c-dim">Branching app-db…</span> done
+  name:   pr-482
+  expires in 24h
+<span class="c-dim">$</span> wharf q app-db "delete from sessions"
+<span class="c-red">Error: cannot execute DELETE in a read-only transaction</span>
+<span class="c-dim">$</span> wharf q app-db "delete from sessions" --write
+<span class="c-dim">$</span> wharf ls
+name     engine                 status   port   expires
+-------  ---------------------  -------  -----  -------
+app-db   postgres 17 +postgis   running  21704
+pr-482   postgres 17 +postgis   running  24086  in 24h
+cache    redis 7                running  23411</pre>
+  </div>
+</section>
+
+<section class="band" id="screens">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">The product</span>
+      <h2>Simple by default. Everything one click away.</h2>
+      <p class="lead">Each database opens on its URL and a way to ask it something. Data, insights, backups, tokens and logs are tabs, not separate products.</p>
+    </div>
+    <div class="shots">
+      <figure><img src="/assets/shot-dashboard.webp" alt="The Wharf dashboard listing Postgres with pgvector, a branch that expires in 24 hours, MySQL, ClickHouse and Redis databases" width="1440" height="900"><figcaption>Every database on the box: engine, flavor, branches and expiry at a glance.</figcaption></figure>
+      <figure><img src="/assets/shot-data.webp" alt="Wharf's data browser showing the customers table with inline edit and delete, and a SQL editor" width="1440" height="900" loading="lazy"><figcaption>Browse, filter, edit and query.</figcaption></figure>
+      <figure><img src="/assets/shot-insights.webp" alt="Wharf Insights ranking the slowest queries from pg_stat_statements" width="1440" height="900" loading="lazy"><figcaption>Insights from pg_stat_statements.</figcaption></figure>
+      <figure class="wide"><img src="/assets/shot-tokens.webp" alt="Wharf access tokens panel with a ready-to-run Claude Code MCP command" width="1440" height="900" loading="lazy"><figcaption>A read-only token and the one line that connects Claude Code.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="compare">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">How it compares</span>
+      <h2>Between an app platform and a database client.</h2>
+      <p class="lead">Use Wharf next to Coolify or Dokploy, not instead of them: let them deploy apps, and let Wharf own the data.</p>
+    </div>
+    <div class="table">
+      <table class="cmp">
+        <thead><tr><th></th><th>Wharf</th><th>Coolify</th><th>Dokploy</th><th>Supabase self-hosted</th><th>DbGate</th></tr></thead>
+        <tbody>
+          <tr><td>Creates databases</td><td class="y">5 engines</td><td class="y">8 engines</td><td class="y">5 engines</td><td>1 Postgres</td><td class="n">no</td></tr>
+          <tr><td>Data browser and query editor</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">Postgres</td><td class="y">yes</td></tr>
+          <tr><td>Backups to S3-compatible storage</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">bring your own</td><td class="n">no</td></tr>
+          <tr><td>Branches</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td>cloud only</td><td class="n">no</td></tr>
+          <tr><td>Throwaway databases (TTL)</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+          <tr><td>Built-in MCP server</td><td class="y">read-only by default</td><td class="n">no</td><td class="n">no</td><td>partial</td><td class="n">no</td></tr>
+          <tr><td>Slow-query insights</td><td class="y">4 engines</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td><td class="n">no</td></tr>
+          <tr><td>Deploys your apps</td><td class="n">no</td><td class="y">yes</td><td class="y">yes</td><td>functions</td><td class="n">no</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">From each project's documentation, December 2026. "No" means we couldn't find it, not that it can't be done. <a href="/compare/">Full comparison and details</a> · <a href="https://github.com/drk1rd/wharf/issues">Out of date? Tell us.</a></p>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">Questions</span>
+      <h2 style="margin-top:14px">Asked often.</h2>
+    </div>
+    <div class="faq">{{FAQ_HTML}}</div>
+  </div>
+</section>
+
+<section class="band panelband" id="run">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">Run it</span>
+      <h2>A database URL in about a minute from now.</h2>
+      <p class="lead">You need Docker. Nothing else.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="t-one" id="b-one">One command</button>
+      <button role="tab" aria-selected="false" aria-controls="t-compose" id="b-compose">Docker Compose</button>
+      <button role="tab" aria-selected="false" aria-controls="t-src" id="b-src">From source</button>
+    </div>
+    <div role="tabpanel" id="t-one" aria-labelledby="b-one">
+      <div class="code"><pre><code>curl -fsSL https://wharf.drk1rd.com/install.sh | sh</code></pre><button class="copy" type="button">Copy</button></div>
+      <p class="small">Installs into <code>~/wharf</code>, generates an admin token, starts Wharf on port 5173. Re-run it to upgrade. <a href="https://github.com/drk1rd/wharf/blob/main/install.sh">Read the script</a>.</p>
+    </div>
+    <div role="tabpanel" id="t-compose" aria-labelledby="b-compose" hidden>
+      <div class="code"><pre><code>mkdir wharf &amp;&amp; cd wharf
+curl -fsSLO https://raw.githubusercontent.com/drk1rd/wharf/main/deploy/docker-compose.yml
+docker compose up -d</code></pre><button class="copy" type="button">Copy</button></div>
+    </div>
+    <div role="tabpanel" id="t-src" aria-labelledby="b-src" hidden>
+      <div class="code"><pre><code>git clone https://github.com/drk1rd/wharf &amp;&amp; cd wharf/deploy
+docker compose -f docker-compose.yml -f docker-compose.build.yml up --build</code></pre><button class="copy" type="button">Copy</button></div>
+    </div>
+    <div class="cards">
+      <a class="card" href="/docs/install/"><h3>Install and HTTPS</h3><p>Compose, reverse proxies, upgrades and uninstalling.</p></a>
+      <a class="card" href="/docs/mcp/"><h3>MCP for agents</h3><p>Thirteen tools, three layers of read-only.</p></a>
+      <a class="card" href="/docs/backups/"><h3>Backups</h3><p>Schedules, S3, R2, B2 and MinIO, restores.</p></a>
+      <a class="card" href="/guides/"><h3>Guides</h3><p>Claude Code, PR databases, R2, pgvector.</p></a>
+    </div>
+  </div>
+</section>
+</main>
+
+{{FOOTER}}
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wharf.drk1rd.com/sitemap.xml

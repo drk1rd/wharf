@@ -23,13 +23,24 @@ function shouldAlert(key: string, now: number): boolean {
   return true;
 }
 
+function alertText(p: Record<string, unknown>): string {
+  const name = p.instanceName ?? p.name ?? p.instanceId ?? "a database";
+  const fields = Object.entries(p)
+    .filter(([k]) => !["type", "instanceName", "name", "instanceId", "text"].includes(k))
+    .map(([k, v]) => `${k}=${typeof v === "number" ? Math.round(v * 10) / 10 : String(v).slice(0, 200)}`)
+    .join(" ");
+  return `[wharf] ${String(p.type ?? "alert").replace(/_/g, " ")} on ${name}${fields ? ` (${fields})` : ""}`;
+}
+
 async function sendAlert(payload: Record<string, unknown>): Promise<void> {
   if (!WEBHOOK_URL) return;
   try {
     await fetch(WEBHOOK_URL, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...payload, timestamp: new Date().toISOString() }),
+      // `text` makes the same payload render in Slack, Discord (/slack) and
+      // Mattermost incoming webhooks without a translation layer.
+      body: JSON.stringify({ text: alertText(payload), ...payload, timestamp: new Date().toISOString() }),
     });
   } catch (err) {
     // A broken webhook must never take down the thing it's watching.

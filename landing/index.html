@@ -1,738 +1,293 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Wharf — Where your data docks.</title>
-<meta name="description" content="One control plane for PostgreSQL, MongoDB, MySQL, Redis, and ClickHouse — a connection URL and a data browser worth using twice, in under 30 seconds. Open source, self-hosted or managed." />
-<meta property="og:title" content="Wharf — Where your data docks." />
-<meta property="og:description" content="Spin up Postgres, MongoDB, MySQL, Redis, or ClickHouse; get a connection URL and a real data browser. Open source, Apache-2.0." />
-<meta property="og:type" content="website" />
-<meta name="theme-color" content="#0A0F1A" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%230A0F1A'/%3E%3Cpath d='M3 18h18' stroke='%23E8A33D' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M6 18V9M12 18V5M18 18V11' stroke='%23E8A33D' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M2 21c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0' stroke='%233FBFA6' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --ink: #0a0f1a;
-    --ink-2: #121826;
-    --ink-3: #060a12;
-    --paper: #f2ede1;
-    --paper-dim: #cfc9ba;
-    --amber: #e8a33d;
-    --amber-bright: #f4bc63;
-    --teal: #3fbfa6;
-    --slate: #8b93a7;
-    --hairline: #26304a;
-    --max: 1180px;
-    --font-display: "Fraunces", Georgia, "Iowan Old Style", serif;
-    --font-body: "Public Sans", -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  }
-
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
-  }
-
-  body {
-    margin: 0;
-    background: var(--ink);
-    color: var(--paper);
-    font-family: var(--font-body);
-    font-size: 17px;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  /* height: auto is load-bearing, not decorative — the <img> tags below
-     carry explicit width/height attributes (for layout-shift prevention),
-     and without this, the browser leaves `height` pinned at that absolute
-     pixel value while `max-width` shrinks the rendered width, stretching
-     the image vertically instead of scaling it proportionally. */
-  img { max-width: 100%; height: auto; display: block; }
-
-  a { color: inherit; }
-
-  .wrap {
-    max-width: var(--max);
-    margin: 0 auto;
-    padding: 0 32px;
-  }
-
-  h1, h2, h3 {
-    font-family: var(--font-display);
-    font-weight: 600;
-    text-wrap: balance;
-    margin: 0;
-    letter-spacing: -0.01em;
-  }
-
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--amber-bright);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .eyebrow::before {
-    content: "";
-    width: 20px;
-    height: 1px;
-    background: var(--amber);
-    display: inline-block;
-  }
-
-  .ref {
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    color: var(--teal);
-    letter-spacing: 0.02em;
-  }
-
-  code, .mono { font-family: var(--font-mono); }
-
-  /* ---------- nav ---------- */
-
-  header.site {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: rgba(10, 15, 26, 0.86);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--hairline);
-  }
-  nav.wrap {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 68px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-  }
-  .brand svg { width: 24px; height: 24px; }
-  .brand-word {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 20px;
-    color: var(--paper);
-  }
-  .brand-tag {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    color: var(--slate);
-    margin-left: 4px;
-    display: none;
-  }
-  @media (min-width: 640px) { .brand-tag { display: inline; } }
-
-  nav .links {
-    display: none;
-    gap: 30px;
-    align-items: center;
-    font-size: 14.5px;
-    color: var(--slate);
-  }
-  nav .links a { text-decoration: none; transition: color 0.15s ease; }
-  nav .links a:hover { color: var(--paper); }
-  @media (min-width: 860px) { nav .links { display: flex; } }
-
-  .btn {
-    font-family: var(--font-mono);
-    font-size: 13.5px;
-    font-weight: 500;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: 3px;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-  }
-  .btn:active { transform: translateY(1px); }
-  .btn-amber { background: var(--amber); color: var(--ink-3); border-color: var(--amber); }
-  .btn-amber:hover { background: var(--amber-bright); }
-  .btn-ghost { border-color: var(--hairline); color: var(--paper); }
-  .btn-ghost:hover { border-color: var(--slate); }
-
-  /* ---------- hero ---------- */
-
-  .hero {
-    position: relative;
-    overflow: hidden;
-    padding: 92px 0 88px;
-    border-bottom: 1px solid var(--hairline);
-  }
-  .hero-grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--hairline) 1px, transparent 1px),
-      linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
-    background-size: 64px 64px;
-    opacity: 0.35;
-    mask-image: linear-gradient(to bottom, black, transparent 85%);
-  }
-  .beacon {
-    position: absolute;
-    top: -220px;
-    right: -160px;
-    width: 620px;
-    height: 620px;
-    pointer-events: none;
-  }
-  .beacon span {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(232, 163, 61, 0.28);
-    animation: pulse 5.5s ease-out infinite;
-  }
-  .beacon span:nth-child(2) { animation-delay: 1.8s; }
-  .beacon span:nth-child(3) { animation-delay: 3.6s; }
-  @keyframes pulse {
-    0% { transform: scale(0.35); opacity: 0; }
-    12% { opacity: 0.9; }
-    100% { transform: scale(1); opacity: 0; }
-  }
-
-  .hero .wrap { position: relative; display: grid; gap: 56px; grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 980px) { .hero .wrap { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: center; } }
-
-  .hero h1 {
-    font-size: clamp(40px, 6vw, 66px);
-    line-height: 1.04;
-    margin: 22px 0 24px;
-  }
-  .hero h1 em { color: var(--amber-bright); font-style: italic; }
-
-  .hero p.lede {
-    font-size: 18px;
-    color: var(--paper-dim);
-    max-width: 46ch;
-    margin: 0 0 34px;
-  }
-
-  .hero .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 46px; }
-
-  .stat-strip {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    gap: 28px 40px;
-    border-top: 1px solid var(--hairline);
-    padding-top: 22px;
-    max-width: 560px;
-  }
-  .stat-strip dt {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--slate);
-    margin-bottom: 6px;
-  }
-  .stat-strip dd { margin: 0; font-family: var(--font-mono); font-size: 20px; color: var(--paper); font-variant-numeric: tabular-nums; }
-  .stat-strip dd small { color: var(--teal); font-size: 13px; }
-
-  .terminal {
-    min-width: 0;
-    background: var(--ink-3);
-    border: 1px solid var(--hairline);
-    border-radius: 6px;
-    overflow: hidden;
-    box-shadow: 0 30px 80px -30px rgba(0,0,0,0.7);
-  }
-  .terminal .bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--hairline);
-  }
-  .terminal .bar span { width: 9px; height: 9px; border-radius: 50%; background: var(--hairline); }
-  .terminal .bar .label { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--slate); }
-  .terminal pre {
-    margin: 0;
-    padding: 22px 20px 24px;
-    font-family: var(--font-mono);
-    font-size: 13.6px;
-    line-height: 1.9;
-    color: var(--paper-dim);
-    overflow-x: auto;
-  }
-  .terminal .prompt { color: var(--teal); }
-  .terminal .cmd { color: var(--paper); }
-  .terminal .out { color: var(--slate); }
-  .terminal .ok { color: var(--teal); }
-  .terminal .url { color: var(--amber-bright); }
-
-  /* ---------- generic section rhythm ---------- */
-
-  section { padding: 96px 0; border-bottom: 1px solid var(--hairline); }
-  .section-head { display: flex; flex-direction: column; gap: 18px; max-width: 640px; margin-bottom: 56px; }
-  .section-head h2 { font-size: clamp(28px, 3.4vw, 38px); }
-  .section-head p { color: var(--paper-dim); font-size: 16.5px; margin: 0; }
-
-  /* ---------- problem / ledger ---------- */
-
-  .problem-cols { display: grid; gap: 28px; grid-template-columns: 1fr; }
-  @media (min-width: 860px) { .problem-cols { grid-template-columns: 1fr 1fr; gap: 0; } }
-  .ledger-col {
-    border: 1px solid var(--hairline);
-    padding: 30px 28px;
-  }
-  @media (min-width: 860px) { .ledger-col:first-child { border-right: none; } }
-  .ledger-col h3 { font-size: 15px; font-family: var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 500; margin-bottom: 18px; }
-  .ledger-col.bad h3 { color: #d9765a; }
-  .ledger-col.good h3 { color: var(--teal); }
-  .ledger-col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
-  .ledger-col li { padding-left: 20px; position: relative; color: var(--paper-dim); font-size: 15px; }
-  .ledger-col.bad li::before { content: "\2013"; position: absolute; left: 0; color: #d9765a; }
-  .ledger-col.good li::before { content: "\2013"; position: absolute; left: 0; color: var(--teal); }
-
-  /* ---------- engines ---------- */
-
-  .engines { display: grid; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); grid-template-columns: repeat(2, 1fr); }
-  @media (min-width: 700px) { .engines { grid-template-columns: repeat(5, 1fr); } }
-  .engine {
-    background: var(--ink);
-    padding: 26px 20px;
-    transition: background 0.2s ease;
-  }
-  .engine:hover { background: var(--ink-2); }
-  .engine .name { font-family: var(--font-display); font-size: 19px; font-weight: 600; }
-  .engine .ver { font-family: var(--font-mono); font-size: 12px; color: var(--teal); margin: 6px 0 12px; }
-  .engine .note { font-size: 13.5px; color: var(--slate); line-height: 1.5; }
-
-  /* ---------- manifest ledger (features) ---------- */
-
-  .manifest { border-top: 1px solid var(--hairline); }
-  .manifest-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px 32px;
-    padding: 26px 0;
-    border-bottom: 1px solid var(--hairline);
-  }
-  @media (min-width: 760px) { .manifest-row { grid-template-columns: 180px 1fr 1.3fr; align-items: baseline; } }
-  .manifest-row .ref { white-space: nowrap; }
-  .manifest-row h3 { font-size: 20px; font-weight: 600; }
-  .manifest-row p { margin: 0; color: var(--paper-dim); font-size: 15px; }
-  .manifest-more {
-    padding: 22px 0 0;
-    color: var(--slate);
-    font-size: 14px;
-  }
-  .manifest-more .ref { margin-right: 8px; }
-
-  /* ---------- duality (screenshots) ---------- */
-
-  .duality { display: grid; gap: 30px; grid-template-columns: 1fr; }
-  @media (min-width: 900px) { .duality { grid-template-columns: 1fr 1fr; } }
-  .shot {
-    border: 1px solid var(--hairline);
-    background: var(--ink-2);
-  }
-  .shot figcaption {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 16px 18px;
-    border-top: 1px solid var(--hairline);
-  }
-  .shot figcaption .who { font-family: var(--font-display); font-weight: 600; font-size: 16px; }
-  .shot figcaption .what { font-family: var(--font-mono); font-size: 11.5px; color: var(--slate); text-transform: uppercase; letter-spacing: 0.06em; }
-  .shot img { border-bottom: none; }
-
-  /* ---------- trust ---------- */
-
-  .trust-grid { display: grid; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .trust-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 1080px) { .trust-grid { grid-template-columns: repeat(4, 1fr); } }
-  .trust-cell { background: var(--ink); padding: 26px 24px; }
-  .trust-cell .k { font-family: var(--font-mono); font-size: 30px; color: var(--amber-bright); font-variant-numeric: tabular-nums; }
-  .trust-cell .k small { font-size: 14px; color: var(--slate); display: block; margin-top: 6px; font-family: var(--font-body); }
-
-  /* ---------- quickstart cta ---------- */
-
-  .cta-final { text-align: left; }
-  .cta-final .wrap { display: grid; gap: 48px; grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 900px) { .cta-final .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } }
-  .cta-final h2 { font-size: clamp(30px, 4vw, 44px); margin-bottom: 18px; }
-  .cta-final p { color: var(--paper-dim); max-width: 46ch; margin: 0 0 30px; }
-
-  .copyline {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    min-width: 0;
-    background: var(--ink-3);
-    border: 1px solid var(--hairline);
-    border-radius: 5px;
-    padding: 14px 16px;
-    font-family: var(--font-mono);
-    font-size: 14px;
-  }
-  .copyline code { min-width: 0; color: var(--amber-bright); overflow-x: auto; white-space: nowrap; }
-  .copyline button {
-    background: transparent;
-    border: 1px solid var(--hairline);
-    color: var(--slate);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 6px 10px;
-    border-radius: 3px;
-    cursor: pointer;
-    flex: none;
-    transition: color 0.15s ease, border-color 0.15s ease;
-  }
-  .copyline button:hover { color: var(--paper); border-color: var(--slate); }
-  .copyline button.copied { color: var(--teal); border-color: var(--teal); }
-
-  /* ---------- footer ---------- */
-
-  footer { padding: 52px 0; }
-  footer .wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-  @media (min-width: 760px) { footer .wrap { flex-direction: row; justify-content: space-between; align-items: flex-start; } }
-  footer .cols { display: flex; gap: 56px; flex-wrap: wrap; }
-  footer h4 { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slate); margin: 0 0 14px; font-weight: 500; }
-  footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  footer a { text-decoration: none; color: var(--paper-dim); font-size: 14.5px; }
-  footer a:hover { color: var(--paper); }
-  footer .legal { color: var(--slate); font-size: 13px; }
-  footer .brand { margin-bottom: 10px; }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Wharf: self-hosted Postgres, MySQL, MongoDB, Redis and ClickHouse, with a data browser and MCP</title>
+<meta name="description" content="Wharf is an open-source, self-hosted database platform. Create Postgres, MySQL, MongoDB, Redis and ClickHouse on your own server, browse and query them, back them up to S3 or R2, branch them, and let AI agents use them safely over MCP.">
+<link rel="canonical" href="https://wharf.drk1rd.com/">
+<meta property="og:title" content="Wharf: databases on your own server, done properly">
+<meta property="og:description" content="Five engines, one place. A URL in seconds, a data browser worth opening, offsite backups, branches, throwaway databases and an MCP server. Open source, Apache-2.0.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wharf.drk1rd.com/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Wharf","description":"Open-source, self-hosted database platform: create PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases with Docker, browse and query them, back them up offsite, branch them, and give AI agents safe access over MCP.","url":"https://wharf.drk1rd.com/","applicationCategory":"DeveloperApplication","applicationSubCategory":"Database platform","operatingSystem":"Linux, macOS, Windows (WSL2), Docker","softwareVersion":"0.2.0","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/drk1rd/wharf","downloadUrl":"https://github.com/drk1rd/wharf/releases","featureList":["PostgreSQL, MySQL, MongoDB, Redis and ClickHouse","pgvector, PostGIS and TimescaleDB","Data browser, filters, inline editing, query editor","MCP server for AI agents, read-only by default","Branches and throwaway databases with a TTL","Scheduled backups to S3, Cloudflare R2, Backblaze B2 and MinIO","Slow-query insights","Prometheus metrics","Scoped tokens and an audit log","Auto-generated REST API per table"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Wharf?","acceptedAnswer":{"@type":"Answer","text":"An open-source, self-hosted database platform. It creates PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases on your own server with Docker, gives you a connection URL, and gives each database a data browser, query editor, backups, branches and an MCP server for AI agents."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Wharf is Apache-2.0 and every feature is in the open-source version. There's no paid tier and nothing phones home."}},{"@type":"Question","name":"What does it need to run?","acceptedAnswer":{"@type":"Answer","text":"One machine with Docker and Docker Compose: a VPS, a home server, a Raspberry Pi or a laptop. Wharf itself is two small containers, and its state is one SQLite file. Images are built for amd64 and arm64."}},{"@type":"Question","name":"How is it different from Coolify or Dokploy?","acceptedAnswer":{"@type":"Answer","text":"They deploy applications and can start database containers. Wharf does only databases, and goes further with each one: a data browser and query editor, slow-query insights, branches, throwaway databases with a TTL, scoped tokens and an MCP server. Many people run Wharf next to one of them."}},{"@type":"Question","name":"Is it safe to give an AI agent access?","acceptedAnswer":{"@type":"Answer","text":"Give it a read-only token. The agent then never sees a tool that can change anything, and every query it runs goes through the database's own read-only mode, so even SQL like SELECT 1; COMMIT; DROP TABLE is refused by Postgres itself. Writes by full-access tokens are recorded in the audit log."}},{"@type":"Question","name":"Where do backups go?","acceptedAnswer":{"@type":"Answer","text":"To this server's disk, and, if you set a bucket, to any S3-compatible storage: AWS S3, Cloudflare R2, Backblaze B2, MinIO. Restores fetch from the bucket when the local copy is gone."}},{"@type":"Question","name":"Can it run my production database?","acceptedAnswer":{"@type":"Answer","text":"Wharf runs the official engine images with scheduled offsite backups, fixed ports, TLS and monitoring, which suits small production workloads, internal tools and side projects. It doesn't yet do high availability, replicas or point-in-time recovery. Those are on the roadmap; until then, run critical, high-traffic databases on a managed service."}},{"@type":"Question","name":"What happens to my databases if I upgrade or remove Wharf?","acceptedAnswer":{"@type":"Answer","text":"Nothing. Each database is its own container and volume. Upgrading replaces only Wharf's two containers, and docker compose down stops Wharf while your databases keep running."}}]}</script>
 </head>
 <body>
-
-<header class="site">
-  <nav class="wrap">
-    <a class="brand" href="#top">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M3 18h18" stroke="#E8A33D" stroke-width="2" stroke-linecap="round"/>
-        <path d="M6 18V9M12 18V5M18 18V11" stroke="#E8A33D" stroke-width="2" stroke-linecap="round"/>
-        <path d="M2 21c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" stroke="#3FBFA6" stroke-width="1.6" stroke-linecap="round"/>
-      </svg>
-      <span class="brand-word">Wharf</span>
-      <span class="brand-tag">where your data docks</span>
-    </a>
-    <div class="links">
-      <a href="#features">Features</a>
-      <a href="#engines">Engines</a>
-      <a href="#proof">Proof</a>
-      <a href="#quickstart">Self-host</a>
-      <a href="https://github.com/drk1rd/alldb/blob/main/PLAN.md">Plan</a>
-    </div>
-    <a class="btn btn-amber" href="https://github.com/drk1rd/alldb">View source →</a>
-  </nav>
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
 </header>
 
-<main id="top">
-
-  <section class="hero">
-    <div class="hero-grid" aria-hidden="true"></div>
-    <div class="beacon" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div class="wrap">
-      <div>
-        <p class="eyebrow">APACHE-2.0 &middot; SELF-HOSTED OR MANAGED</p>
-        <h1>One dock for<br>every database<br>you <em>run</em>.</h1>
-        <p class="lede">PostgreSQL, MongoDB, MySQL, Redis, and ClickHouse — provisioned from one control plane, handed back as a connection URL, and opened in a data browser worth using twice. No per-engine console to relearn.</p>
-        <div class="cta-row">
-          <a class="btn btn-amber" href="#quickstart">Dock a database →</a>
-          <a class="btn btn-ghost" href="https://github.com/drk1rd/alldb">Read the source</a>
-        </div>
-        <dl class="stat-strip">
-          <div>
-            <dt>Engines</dt>
-            <dd>05 <small>one manifest each</small></dd>
-          </div>
-          <div>
-            <dt>Time to URL</dt>
-            <dd>&lt;30s <small>no YAML</small></dd>
-          </div>
-          <div>
-            <dt>Forked engines</dt>
-            <dd>00 <small>official images</small></dd>
-          </div>
-        </dl>
-      </div>
-      <div class="terminal" role="img" aria-label="Terminal showing a Wharf CLI session that creates a Postgres instance and prints its connection URL">
-        <div class="bar"><span></span><span></span><span></span><div class="label">berth.sh</div></div>
-        <pre><span class="prompt">$</span> <span class="cmd">wharf create postgres</span>
-<span class="out">provisioning production-db (postgres 16)&hellip;</span>
-<span class="ok">✓ running in 14s</span>
-
-<span class="out">DATABASE_URL=</span><span class="url">postgres://wharf:&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;@host:55432/app</span>
-
-<span class="prompt">$</span> <span class="cmd">wharf url production-db --browse</span>
-<span class="out">opening data browser &hellip;</span></pre>
-      </div>
-    </div>
-  </section>
-
-  <section id="problem">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">THE PROBLEM</p>
-        <h2>Every engine ships its own console. Nothing ships the whole shelf.</h2>
-        <p>RDS for Postgres, Atlas for Mongo, a different dashboard for Redis — each fine on its own, each a different login, a different way to look at a row. That's a tax on anyone who just needs a database to exist, with somewhere decent to look at it.</p>
-      </div>
-      <div class="problem-cols">
-        <div class="ledger-col bad">
-          <h3>Without a dock</h3>
-          <ul>
-            <li>A separate vendor console per engine, each with its own auth and its own idea of a good UI</li>
-            <li>Credentials stitched together by hand, copied into five different <code>.env</code> files</li>
-            <li>"Look at my data" means a client you install, or a admin panel bolted on as an afterthought</li>
-            <li>Self-hosting means giving up the nice parts of the managed tool entirely</li>
-          </ul>
-        </div>
-        <div class="ledger-col good">
-          <h3>With Wharf</h3>
-          <ul>
-            <li>One control plane, one CLI, one UI — the engine is a dropdown, not a decision about tooling</li>
-            <li>A connection URL and a <code>.env</code> line, generated and ready to paste, every time</li>
-            <li>A data browser that's the actual product, not a bolted-on Adminer link</li>
-            <li>Self-host the exact same OSS core the managed version runs — nothing held back</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="engines">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">SUPPORTED ENGINES</p>
-        <h2>Depth on five engines, not a shallow coat of paint on fifty.</h2>
-        <p>Each engine is one versioned service manifest — image, health check, backup strategy, connection template, data-browser adapter. Adding an engine is a pull request, not a rewrite of the control plane.</p>
-      </div>
-      <div class="engines">
-        <div class="engine">
-          <div class="name">PostgreSQL</div>
-          <div class="ver">v14 &middot; v15 &middot; v16</div>
-          <div class="note">The reference implementation — full SQL browser, ask-your-data, live REST API per table.</div>
-        </div>
-        <div class="engine">
-          <div class="name">MongoDB</div>
-          <div class="ver">v7</div>
-          <div class="note">Structured filter queries only — no <code>$where</code>, no eval, so browsing can't become remote code execution.</div>
-        </div>
-        <div class="engine">
-          <div class="name">MySQL</div>
-          <div class="ver">v8.0</div>
-          <div class="note">Same manifest shape as Postgres, proving the pattern isn't SQL-specific window dressing.</div>
-        </div>
-        <div class="engine">
-          <div class="name">Redis</div>
-          <div class="ver">v7</div>
-          <div class="note">Binary-safe <code>DUMP</code>/<code>RESTORE</code> backups — the one engine with no clean stdin dump path.</div>
-        </div>
-        <div class="engine">
-          <div class="name">ClickHouse</div>
-          <div class="ver">latest</div>
-          <div class="note">HTTP-interface adapter — schema plus <code>FORMAT JSONEachRow</code> data for backup and restore.</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="features">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">WHAT'S ON THE MANIFEST</p>
-        <h2>Production-grade by default, not an opt-in tier.</h2>
-        <p>Every reference below is a real path or action code in the control plane — not marketing copy. Backups, resize, branching, tokens, and alerting all shipped with a real end-to-end test against a real container before they were called done.</p>
-      </div>
-      <div class="manifest">
-        <div class="manifest-row">
-          <div class="ref">browse/query</div>
-          <h3>A data browser worth opening twice</h3>
-          <p>Table and collection browsing with pagination, a real query runner, and a plain-English "ask your data" box for anyone who'd rather not write SQL by hand.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">resize</div>
-          <h3>Live resize, no restart</h3>
-          <p>Grow or shrink CPU and memory on a running instance — applied to the live container's cgroup limits, capped by an aggregate host-wide budget so no combination of instances can overcommit the box.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">backup-schedule.set</div>
-          <h3>Backups on a schedule, not a reminder</h3>
-          <p>Set an interval and a retention count once; the oldest backups prune themselves automatically. One click restores any of them back onto the instance.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">branch.create</div>
-          <h3>Branch a database like a git repo</h3>
-          <p>Dumps the source and restores it into a fresh instance in one call. Mutate the branch, and the source — a real, independent copy, never a proxy — doesn't see it.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">token.mint</div>
-          <h3>Hand out a key, not your whole login</h3>
-          <p>Scoped API tokens bound to exactly one instance, read-only or read-write — safe to drop into a script or a CI job without handing over the account behind it.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">api.insert</div>
-          <h3>A REST API your tables didn't know they had</h3>
-          <p><code>GET/POST/PATCH/DELETE /instances/:id/api/:table</code>, generated on request against a validated table allowlist — no code to write, no ORM to configure.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">import</div>
-          <h3>CSV and JSON in, one drop</h3>
-          <p>Drop a file on an existing table or collection and it's parsed and inserted — the same importer the CLI and the UI both call.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">audit_log</div>
-          <h3>Know who touched what, and when</h3>
-          <p>Every mutating action — delete, resize, restore, a token minted or revoked — recorded against the instance, outliving the instance itself if it's later removed.</p>
-        </div>
-        <div class="manifest-row">
-          <div class="ref">WHARF_ALERT_WEBHOOK_URL</div>
-          <h3>Alerts before the pager does</h3>
-          <p>Resource thresholds and slow queries pushed to a webhook you control, with a per-instance cooldown so one hot instance doesn't flood the channel.</p>
-        </div>
-      </div>
-      <p class="manifest-more"><span class="ref">+ seed data, framework snippets</span>Every fresh instance starts with sample rows already in it, and the Connect panel hands back ready-to-paste code for the framework you're actually using — not just a bare connection string.</p>
-    </div>
-  </section>
-
-  <section id="duality">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">ONE INSTANCE, TWO VIEWS</p>
-        <h2>Adapts to whoever's looking — not two products.</h2>
-        <p>The default view hides everything except connect and browse. One click away, the same instance shows raw config, live metrics, logs, and a shell. Nothing is duplicated, nothing is a paid unlock.</p>
-      </div>
-      <div class="duality">
-        <figure class="shot">
-          <img src="assets/dashboard.png" alt="Wharf dashboard listing running database instances with their engine, status, and creation time" width="1280" height="760" />
-          <figcaption><span class="who">The dock</span><span class="what">All instances, one screen</span></figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="assets/instance-simple.png" alt="Wharf instance page in Simple view, showing the connection URL, an env snippet, and a browse-data panel" width="1280" height="900" />
-          <figcaption><span class="who">Simple view</span><span class="what">Connect + browse, nothing else</span></figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section id="proof">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">HOW THIS IS VERIFIED</p>
-        <h2>Tested against real containers, not mocked ones.</h2>
-        <p>Every engine, every feature above, has an end-to-end test that talks to a real running container in CI — the same discipline that has caught real bugs (a readiness race, a foreign-key leak, a branch that silently restored nothing) before they reached anyone self-hosting this.</p>
-      </div>
-      <div class="trust-grid">
-        <div class="trust-cell">
-          <div class="k">5<small>real engines under real CI containers — Postgres, MySQL, MongoDB, Redis, ClickHouse</small></div>
-        </div>
-        <div class="trust-cell">
-          <div class="k">Apache-2.0<small>the self-hosted core is the whole product, not a crippled tier</small></div>
-        </div>
-        <div class="trust-cell">
-          <div class="k">scrypt<small>password hashing, httpOnly session cookies, per-instance ownership by default</small></div>
-        </div>
-        <div class="trust-cell">
-          <div class="k">0<small>forked storage engines — official images only, orchestrated, never rewritten</small></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="quickstart" class="cta-final" style="border-bottom: none;">
-    <div class="wrap">
-      <div>
-        <p class="eyebrow">SELF-HOST IN ONE COMMAND</p>
-        <h2>Zero to a running database in under five minutes.</h2>
-        <p>Requires Docker and Docker Compose. Runs on your own laptop, a spare box, or a VPS — same OSS core either way, nothing held back for a hosted tier.</p>
-        <a class="btn btn-amber" href="https://github.com/drk1rd/alldb#quickstart-self-host">Read the full quickstart →</a>
-      </div>
-      <div>
-        <div class="copyline">
-          <code id="compose-cmd">cd deploy &amp;&amp; docker compose up --build</code>
-          <button type="button" onclick="copyCmd(this)">Copy</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-</main>
-
-<footer>
-  <div class="wrap">
+<main>
+<section class="band hero">
+  <div class="in">
     <div>
-      <a class="brand" href="#top">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M3 18h18" stroke="#E8A33D" stroke-width="2" stroke-linecap="round"/>
-          <path d="M6 18V9M12 18V5M18 18V11" stroke="#E8A33D" stroke-width="2" stroke-linecap="round"/>
-          <path d="M2 21c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" stroke="#3FBFA6" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-word">Wharf</span>
-      </a>
-      <p class="legal">Apache-2.0 licensed. Open source, self-hosted or managed.</p>
-    </div>
-    <div class="cols">
-      <div>
-        <h4>Project</h4>
-        <ul>
-          <li><a href="https://github.com/drk1rd/alldb">GitHub</a></li>
-          <li><a href="https://github.com/drk1rd/alldb/blob/main/PLAN.md">Plan &amp; roadmap</a></li>
-          <li><a href="https://github.com/drk1rd/alldb/blob/main/README.md">Documentation</a></li>
-          <li><a href="https://github.com/drk1rd/alldb/blob/main/LICENSE">License</a></li>
-        </ul>
+      <span class="eyebrow">Open source · Apache-2.0 · self-hosted</span>
+      <h1 style="margin-top:18px">Databases on your own server, <em>done properly.</em></h1>
+      <p class="lead">Wharf creates Postgres, MySQL, MongoDB, Redis and ClickHouse on any machine with Docker and hands you a connection URL in seconds. Then it gives every database a data browser, backups that leave the box, branches, and an MCP server your AI agents can use without being able to break anything.</p>
+      <div class="cmd" aria-label="Install command"><span>curl -fsSL https://wharf.drk1rd.com/install.sh | sh</span><button type="button" data-copy="curl -fsSL https://wharf.drk1rd.com/install.sh | sh">Copy</button></div>
+      <div class="actions">
+        <a class="btn primary" href="/docs/install/">Install guide</a>
+        <a class="btn" href="https://github.com/drk1rd/wharf">Source on GitHub</a>
       </div>
-      <div>
-        <h4>Engines</h4>
-        <ul>
-          <li><a href="#engines">PostgreSQL</a></li>
-          <li><a href="#engines">MongoDB</a></li>
-          <li><a href="#engines">MySQL &amp; Redis</a></li>
-          <li><a href="#engines">ClickHouse</a></li>
-        </ul>
+      <div class="facts"><span><b>5</b> engines, official images</span><span><b>2</b> containers to run it</span><span><b>amd64 + arm64</b></span><span><b>no</b> paid tier</span></div>
+    </div>
+
+    <div>
+      <div class="dock" data-dock>
+        <div class="dock-bar"><i></i><i></i><i></i><span>the dock · db.example.com</span></div>
+        <div class="berths">
+          <div class="berth"></div><div class="berth"></div><div class="berth"></div><div class="berth"></div><div class="berth"></div>
+        </div>
+        <div class="pier"></div>
+        <div class="dock-controls">
+          <button type="button" data-act="postgres">+ Postgres + pgvector</button>
+          <button type="button" data-act="redis">+ Redis for 2h</button>
+          <button type="button" data-act="branch">Branch it</button>
+          <button type="button" data-act="agent">Let an agent in</button>
+          <button type="button" data-act="remove">Remove</button>
+        </div>
+        <pre class="dock-log" aria-live="polite"></pre>
+      </div>
+      <p class="dock-note">Every database gets a berth: its own container, volume and a port that never changes. This is a simulation; the real one is <a href="/docs/install/">one command away</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="in">
+    <div class="engines" aria-label="Engines">
+      <div><b>PostgreSQL</b><span>17 · 16 · 15 · 14<br>+ pgvector, PostGIS, TimescaleDB</span></div>
+      <div><b>MySQL</b><span>8.4 LTS · 8.0</span></div>
+      <div><b>MongoDB</b><span>8 · 7 · 6</span></div>
+      <div><b>Redis</b><span>7 · 6</span></div>
+      <div><b>ClickHouse</b><span>26.3 LTS · 25.8 LTS</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="features">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">What every database gets</span>
+      <h2>The parts the app platforms leave out.</h2>
+      <p class="lead">Coolify and Dokploy start a database container and stop there. Wharf is only about databases, so it keeps going: you can see the data, keep it safe, and hand it out without handing over the keys.</p>
+    </div>
+    <div class="groups">
+      <div class="group">
+        <div><h3>Work with the data</h3><p>One UI for all five engines, from "just show me the rows" to the query editor.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>A data browser worth opening</h3><p>Tables and collections, a filter builder, inline row edits, CSV and JSON import and export.</p></div>
+          <div class="feat"><h3>A real query editor</h3><p>Line numbers, <code>⌘↵</code> to run, per-database history, timings. Read-only mode is enforced by the engine, not by guessing at your SQL.</p></div>
+          <div class="feat"><h3>Insights</h3><p>The queries your database spends the most time on, from <code>pg_stat_statements</code>, <code>performance_schema</code>, ClickHouse's query log or Redis <code>SLOWLOG</code>.</p></div>
+          <div class="feat"><h3>Ask in plain English</h3><p>Bring an OpenRouter key and pick any model. The query it writes always runs read-only.</p></div>
+          <div class="feat"><h3>A REST API per table</h3><p><code>GET/POST/PATCH/DELETE /instances/:id/api/:table</code>, with nothing to write or deploy.</p></div>
+          <div class="feat"><h3>Snippets that fit</h3><p>A connection URL, a <code>.env</code> line and client code for Node, Python, Prisma and Mongoose.</p></div>
+        </div>
+      </div>
+      <div class="group">
+        <div><h3>Keep it safe</h3><p>Backups that leave the machine, and copies you can break.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>Offsite backups</h3><p>Scheduled backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore straight from the bucket.</p></div>
+          <div class="feat"><h3>Branches</h3><p>Copy a database's data into an independent one to test a migration. The dump runs while the branch boots.</p></div>
+          <div class="feat"><h3>Throwaway databases</h3><p><code>--ttl 2h</code> and it deletes itself on time, along with its volume and backups. Made for CI and agents.</p></div>
+          <div class="feat"><h3>Scoped tokens</h3><p>Personal tokens that can be read-only, and instance tokens bound to one database. Hashed, revocable at once.</p></div>
+          <div class="feat"><h3>An audit log</h3><p>Who created, queried, resized, restored, downloaded or deleted what, and when. It outlives the database.</p></div>
+          <div class="feat"><h3>TLS, your own CA</h3><p>Encrypted Postgres, MySQL and MongoDB connections, with a CA you can download to verify fully.</p></div>
+        </div>
+      </div>
+      <div class="group">
+        <div><h3>Run it without babysitting</h3><p>Small enough to understand, careful about the details.</p></div>
+        <div class="feats">
+          <div class="feat"><h3>Ports that never move</h3><p>Each database keeps one port for life, across restarts and reboots, so URLs you've pasted keep working.</p></div>
+          <div class="feat"><h3>Live resize</h3><p>Change CPU and memory on a running database with no restart, under a host-wide budget you set.</p></div>
+          <div class="feat"><h3>Prometheus metrics</h3><p><code>/metrics</code> for every database: up, CPU, memory, network, last backup, offsite or not, expiry.</p></div>
+          <div class="feat"><h3>Private by choice</h3><p>Bind database ports to <code>127.0.0.1</code>. The control plane talks to them over a private Docker network.</p></div>
+          <div class="feat"><h3>Stop and start</h3><p>Park a database you aren't using. Data and port stay where they were.</p></div>
+          <div class="feat"><h3>Runs on a Pi</h3><p>Two small containers, <code>amd64</code> and <code>arm64</code>, one SQLite file for state. Upgrades never touch your data.</p></div>
+        </div>
       </div>
     </div>
   </div>
+</section>
+
+<section class="band" id="agents">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">For AI agents</span>
+      <h2 style="margin-top:14px">Give Claude Code a database. Not the keys to all of them.</h2>
+      <p class="lead" style="margin-top:16px">Wharf includes an MCP server. Agents can list databases, read schemas, query, check slow queries, and, if you allow it, create throwaway databases and branches. They get this on your server, not in someone else's cloud.</p>
+      <div class="layers">
+        <div class="layer"><b>1</b><div><h3>Read-only tokens hide the write tools</h3><p>An agent with a read-only token never sees <code>create_database</code> or <code>delete_database</code>, and every mutating API route refuses it.</p></div></div>
+        <div class="layer"><b>2</b><div><h3>The database enforces it, not a regex</h3><p>Queries run in a Postgres <code>READ ONLY</code> transaction (one statement, so <code>COMMIT; DROP</code> can't slip through), ClickHouse <code>readonly=1</code>, or a Redis read allowlist.</p></div></div>
+        <div class="layer"><b>3</b><div><h3>Every write is on the record</h3><p><code>mcp.create</code>, <code>mcp.branch</code>, <code>mcp.query</code> and <code>mcp.delete</code> land in the audit log with the token's owner.</p></div></div>
+      </div>
+      <p style="margin-top:28px"><a href="/guides/claude-code/">Set up Claude Code →</a></p>
+    </div>
+    <div>
+<pre class="term"><span class="c-dim">$</span> npx wharfdb mcp
+claude mcp add --transport http wharf https://db.example.com/mcp \
+  --header "Authorization: Bearer wpat_6c1f…"
+
+<span class="c-dim">claude ›</span> spin up a postgres with pgvector for this
+         experiment and get rid of it tonight
+
+<span class="c-dim">  mcp</span> create_database(engine: <span class="c-key">"postgres"</span>,
+       flavor: <span class="c-key">"pgvector"</span>, ttl_minutes: <span class="c-amb">480</span>)
+<span class="c-ok">  → rag-scratch · running · deletes itself in 8h</span>
+
+<span class="c-dim">claude ›</span> what's the slowest query on app-db?
+
+<span class="c-dim">  mcp</span> query_insights(database: <span class="c-key">"app-db"</span>)
+<span class="c-ok">  → SELECT * FROM orders WHERE customer_id = $1
+    9,812 calls · 41.3 ms mean</span>
+<span class="c-dim">claude ›</span> orders has no index on customer_id; want me to
+         try one on a branch first?</pre>
+      <div class="table" style="margin-top:20px">
+        <table><thead><tr><th>Tool</th><th>Read-only token</th></tr></thead><tbody>
+          <tr><td><code>list_databases</code> <code>get_database</code> <code>describe_schema</code></td><td class="y">yes</td></tr>
+          <tr><td><code>run_query</code> <code>query_insights</code> <code>get_metrics</code> <code>get_logs</code> <code>list_backups</code></td><td class="y">yes</td></tr>
+          <tr><td><code>create_database</code> <code>branch_database</code> <code>create_backup</code></td><td class="n">hidden</td></tr>
+          <tr><td><code>delete_database</code> (must repeat the name)</td><td class="n">hidden</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="cli">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">CLI</span>
+      <h2 style="margin-top:14px">Everything from the terminal, too.</h2>
+      <p class="lead" style="margin-top:16px"><code>npx wharfdb</code> takes a name or an id everywhere, prints <code>DATABASE_URL=</code> lines you can append to <code>.env</code>, and speaks <code>--json</code> for scripts. A <a href="/guides/pr-preview-databases/">database per pull request</a> is three lines of CI.</p>
+      <p style="margin-top:20px"><a href="/docs/cli/">CLI reference →</a></p>
+    </div>
+<pre class="term"><span class="c-dim">$</span> wharf create postgres --flavor postgis --env &gt;&gt; .env
+<span class="c-dim">$</span> wharf branch app-db --name pr-482 --ttl 1d
+<span class="c-dim">Branching app-db…</span> done
+  name:   pr-482
+  expires in 24h
+<span class="c-dim">$</span> wharf q app-db "delete from sessions"
+<span class="c-red">Error: cannot execute DELETE in a read-only transaction</span>
+<span class="c-dim">$</span> wharf q app-db "delete from sessions" --write
+<span class="c-dim">$</span> wharf ls
+name     engine                 status   port   expires
+-------  ---------------------  -------  -----  -------
+app-db   postgres 17 +postgis   running  21704
+pr-482   postgres 17 +postgis   running  24086  in 24h
+cache    redis 7                running  23411</pre>
+  </div>
+</section>
+
+<section class="band" id="screens">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">The product</span>
+      <h2>Simple by default. Everything one click away.</h2>
+      <p class="lead">Each database opens on its URL and a way to ask it something. Data, insights, backups, tokens and logs are tabs, not separate products.</p>
+    </div>
+    <div class="shots">
+      <figure><img src="/assets/shot-dashboard.webp" alt="The Wharf dashboard listing Postgres with pgvector, a branch that expires in 24 hours, MySQL, ClickHouse and Redis databases" width="1440" height="900"><figcaption>Every database on the box: engine, flavor, branches and expiry at a glance.</figcaption></figure>
+      <figure><img src="/assets/shot-data.webp" alt="Wharf's data browser showing the customers table with inline edit and delete, and a SQL editor" width="1440" height="900" loading="lazy"><figcaption>Browse, filter, edit and query.</figcaption></figure>
+      <figure><img src="/assets/shot-insights.webp" alt="Wharf Insights ranking the slowest queries from pg_stat_statements" width="1440" height="900" loading="lazy"><figcaption>Insights from pg_stat_statements.</figcaption></figure>
+      <figure class="wide"><img src="/assets/shot-tokens.webp" alt="Wharf access tokens panel with a ready-to-run Claude Code MCP command" width="1440" height="900" loading="lazy"><figcaption>A read-only token and the one line that connects Claude Code.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="compare">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">How it compares</span>
+      <h2>Between an app platform and a database client.</h2>
+      <p class="lead">Use Wharf next to Coolify or Dokploy, not instead of them: let them deploy apps, and let Wharf own the data.</p>
+    </div>
+    <div class="table">
+      <table class="cmp">
+        <thead><tr><th></th><th>Wharf</th><th>Coolify</th><th>Dokploy</th><th>Supabase self-hosted</th><th>DbGate</th></tr></thead>
+        <tbody>
+          <tr><td>Creates databases</td><td class="y">5 engines</td><td class="y">8 engines</td><td class="y">5 engines</td><td>1 Postgres</td><td class="n">no</td></tr>
+          <tr><td>Data browser and query editor</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">Postgres</td><td class="y">yes</td></tr>
+          <tr><td>Backups to S3-compatible storage</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">bring your own</td><td class="n">no</td></tr>
+          <tr><td>Branches</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td>cloud only</td><td class="n">no</td></tr>
+          <tr><td>Throwaway databases (TTL)</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+          <tr><td>Built-in MCP server</td><td class="y">read-only by default</td><td class="n">no</td><td class="n">no</td><td>partial</td><td class="n">no</td></tr>
+          <tr><td>Slow-query insights</td><td class="y">4 engines</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td><td class="n">no</td></tr>
+          <tr><td>Deploys your apps</td><td class="n">no</td><td class="y">yes</td><td class="y">yes</td><td>functions</td><td class="n">no</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">From each project's documentation, December 2026. "No" means we couldn't find it, not that it can't be done. <a href="/compare/">Full comparison and details</a> · <a href="https://github.com/drk1rd/wharf/issues">Out of date? Tell us.</a></p>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="in split">
+    <div>
+      <span class="eyebrow">Questions</span>
+      <h2 style="margin-top:14px">Asked often.</h2>
+    </div>
+    <div class="faq"><details><summary>What is Wharf?</summary><p>An open-source, self-hosted database platform. It creates PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases on your own server with Docker, gives you a connection URL, and gives each database a data browser, query editor, backups, branches and an MCP server for AI agents.</p></details><details><summary>Is it free?</summary><p>Yes. Wharf is Apache-2.0 and every feature is in the open-source version. There's no paid tier and nothing phones home.</p></details><details><summary>What does it need to run?</summary><p>One machine with Docker and Docker Compose: a VPS, a home server, a Raspberry Pi or a laptop. Wharf itself is two small containers, and its state is one SQLite file. Images are built for amd64 and arm64.</p></details><details><summary>How is it different from Coolify or Dokploy?</summary><p>They deploy applications and can start database containers. Wharf does only databases, and goes further with each one: a data browser and query editor, slow-query insights, branches, throwaway databases with a TTL, scoped tokens and an MCP server. Many people run Wharf next to one of them.</p></details><details><summary>Is it safe to give an AI agent access?</summary><p>Give it a read-only token. The agent then never sees a tool that can change anything, and every query it runs goes through the database's own read-only mode, so even SQL like SELECT 1; COMMIT; DROP TABLE is refused by Postgres itself. Writes by full-access tokens are recorded in the audit log.</p></details><details><summary>Where do backups go?</summary><p>To this server's disk, and, if you set a bucket, to any S3-compatible storage: AWS S3, Cloudflare R2, Backblaze B2, MinIO. Restores fetch from the bucket when the local copy is gone.</p></details><details><summary>Can it run my production database?</summary><p>Wharf runs the official engine images with scheduled offsite backups, fixed ports, TLS and monitoring, which suits small production workloads, internal tools and side projects. It doesn't yet do high availability, replicas or point-in-time recovery. Those are on the roadmap; until then, run critical, high-traffic databases on a managed service.</p></details><details><summary>What happens to my databases if I upgrade or remove Wharf?</summary><p>Nothing. Each database is its own container and volume. Upgrading replaces only Wharf's two containers, and docker compose down stops Wharf while your databases keep running.</p></details></div>
+  </div>
+</section>
+
+<section class="band panelband" id="run">
+  <div class="in">
+    <div class="sec-head">
+      <span class="eyebrow">Run it</span>
+      <h2>A database URL in about a minute from now.</h2>
+      <p class="lead">You need Docker. Nothing else.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="t-one" id="b-one">One command</button>
+      <button role="tab" aria-selected="false" aria-controls="t-compose" id="b-compose">Docker Compose</button>
+      <button role="tab" aria-selected="false" aria-controls="t-src" id="b-src">From source</button>
+    </div>
+    <div role="tabpanel" id="t-one" aria-labelledby="b-one">
+      <div class="code"><pre><code>curl -fsSL https://wharf.drk1rd.com/install.sh | sh</code></pre><button class="copy" type="button">Copy</button></div>
+      <p class="small">Installs into <code>~/wharf</code>, generates an admin token, starts Wharf on port 5173. Re-run it to upgrade. <a href="https://github.com/drk1rd/wharf/blob/main/install.sh">Read the script</a>.</p>
+    </div>
+    <div role="tabpanel" id="t-compose" aria-labelledby="b-compose" hidden>
+      <div class="code"><pre><code>mkdir wharf &amp;&amp; cd wharf
+curl -fsSLO https://raw.githubusercontent.com/drk1rd/wharf/main/deploy/docker-compose.yml
+docker compose up -d</code></pre><button class="copy" type="button">Copy</button></div>
+    </div>
+    <div role="tabpanel" id="t-src" aria-labelledby="b-src" hidden>
+      <div class="code"><pre><code>git clone https://github.com/drk1rd/wharf &amp;&amp; cd wharf/deploy
+docker compose -f docker-compose.yml -f docker-compose.build.yml up --build</code></pre><button class="copy" type="button">Copy</button></div>
+    </div>
+    <div class="cards">
+      <a class="card" href="/docs/install/"><h3>Install and HTTPS</h3><p>Compose, reverse proxies, upgrades and uninstalling.</p></a>
+      <a class="card" href="/docs/mcp/"><h3>MCP for agents</h3><p>Thirteen tools, three layers of read-only.</p></a>
+      <a class="card" href="/docs/backups/"><h3>Backups</h3><p>Schedules, S3, R2, B2 and MinIO, restores.</p></a>
+      <a class="card" href="/guides/"><h3>Guides</h3><p>Claude Code, PR databases, R2, pgvector.</p></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
 </footer>
-
-<script>
-  function copyCmd(btn) {
-    var text = document.getElementById('compose-cmd').textContent;
-    var done = function () {
-      var original = 'Copy';
-      btn.textContent = 'Copied';
-      btn.classList.add('copied');
-      setTimeout(function () { btn.textContent = original; btn.classList.remove('copied'); }, 1600);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () {});
-    } else {
-      var el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      try { document.execCommand('copy'); done(); } catch (e) {}
-      document.body.removeChild(el);
-    }
-  }
-</script>
-
+<script src="/assets/site.js" defer></script>
 </body>
 </html>

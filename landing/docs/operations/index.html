@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Operations: metrics, alerts and insights · Wharf</title>
+<meta name="description" content="Prometheus metrics, webhook alerts, slow-query insights, logs, reconciliation and capacity limits for a Wharf deployment.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/operations/">
+<meta property="og:title" content="Operations: metrics, alerts and insights">
+<meta property="og:description" content="Prometheus metrics, webhook alerts, slow-query insights, logs, reconciliation and capacity limits for a Wharf deployment.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/operations/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Operations","description":"Prometheus metrics, webhook alerts, slow-query insights, logs, reconciliation and capacity limits for a Wharf deployment.","url":"https://wharf.drk1rd.com/docs/operations/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Operations","item":"https://wharf.drk1rd.com/docs/operations/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/" aria-current="page">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Operations</span></nav>
+    <article class="prose">
+      <h1>Operations</h1>
+      
+      <h2 id="prometheus"><a class="anchor" href="#prometheus" aria-hidden="true">#</a>Prometheus</h2>
+<p><code>GET /metrics</code> serves the Prometheus text format. Give Prometheus a bearer token:</p>
+<div class="code"><pre><code class="lang-bash">WHARF_METRICS_TOKEN=$(openssl rand -hex 32)</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<div class="code"><pre><code class="lang-yaml">scrape_configs:
+  - job_name: wharf
+    scheme: https
+    authorization: { credentials: &quot;&lt;WHARF_METRICS_TOKEN&gt;&quot; }
+    static_configs: [{ targets: [&quot;wharf.example.com&quot;] }]</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<div class="table"><table><thead><tr><th>Metric</th><th>Labels</th></tr></thead><tbody><tr><td><code>wharf_build_info</code></td><td><code>version</code></td></tr><tr><td><code>wharf_instances</code></td><td><code>engine</code>, <code>status</code></td></tr><tr><td><code>wharf_instance_up</code></td><td><code>id</code>, <code>name</code>, <code>engine</code></td></tr><tr><td><code>wharf_instance_cpu_percent</code></td><td>as above</td></tr><tr><td><code>wharf_instance_memory_bytes</code>, <code>wharf_instance_memory_limit_bytes</code></td><td></td></tr><tr><td><code>wharf_instance_network_receive_bytes_total</code>, <code>..._transmit_bytes_total</code></td><td></td></tr><tr><td><code>wharf_instance_expires_timestamp_seconds</code></td><td>databases with a TTL</td></tr><tr><td><code>wharf_backup_last_success_timestamp_seconds</code></td><td></td></tr><tr><td><code>wharf_backups</code></td><td><code>location</code> = <code>offsite</code> or <code>local_only</code></td></tr><tr><td><code>wharf_offsite_backups_enabled</code></td><td></td></tr></tbody></table></div>
+<p>Two alerts worth having:</p>
+<div class="code"><pre><code class="lang-yaml">- alert: WharfDatabaseDown
+  expr: wharf_instance_up == 0
+  for: 5m
+- alert: WharfBackupStale
+  expr: time() - wharf_backup_last_success_timestamp_seconds &gt; 2 * 86400</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="webhook-alerts"><a class="anchor" href="#webhook-alerts" aria-hidden="true">#</a>Webhook alerts</h2>
+<p>Without Prometheus, set <code>WHARF_ALERT_WEBHOOK_URL</code> and Wharf POSTs JSON when a database crosses the CPU or memory threshold (default 90%), or a query from the editor runs longer than <code>WHARF_ALERT_SLOW_QUERY_MS</code>. Each database and alert type has a cooldown (default 30 minutes). Slack-compatible incoming webhooks work as-is.</p>
+<h2 id="insights"><a class="anchor" href="#insights" aria-hidden="true">#</a>Insights</h2>
+<p><strong>Advanced → Insights</strong> (or <code>wharf insights &lt;db&gt;</code>, or the <code>query_insights</code> MCP tool) ranks the queries a database has spent the most time on, from what the engine already tracks:</p>
+<div class="table"><table><thead><tr><th>Engine</th><th>Source</th></tr></thead><tbody><tr><td>PostgreSQL</td><td><code>pg_stat_statements</code>, this database only</td></tr><tr><td>MySQL</td><td><code>performance_schema.events_statements_summary_by_digest</code></td></tr><tr><td>ClickHouse</td><td><code>system.query_log</code>, last 24 hours</td></tr><tr><td>Redis</td><td><code>SLOWLOG</code></td></tr></tbody></table></div>
+<p>Nothing extra is installed or proxied.</p>
+<h2 id="logs-and-metrics-per-database"><a class="anchor" href="#logs-and-metrics-per-database" aria-hidden="true">#</a>Logs and metrics per database</h2>
+<p><strong>Advanced → Overview</strong> shows live CPU, memory, network and disk I/O, and <strong>Logs</strong> shows the last 300 lines from the engine. Both come straight from Docker.</p>
+<h2 id="reconciliation"><a class="anchor" href="#reconciliation" aria-hidden="true">#</a>Reconciliation</h2>
+<p>On start and every scheduler tick, Wharf compares its records with Docker. A container stopped outside Wharf is marked stopped. A missing container is marked as an error, so its URL isn&#39;t shown as working. Ports are corrected if they ever differ from what Docker reports.</p>
+<h2 id="capacity-planning"><a class="anchor" href="#capacity-planning" aria-hidden="true">#</a>Capacity planning</h2>
+<p>Each database reserves its CPU and memory limit. <code>WHARF_MAX_INSTANCES</code>, <code>WHARF_MAX_TOTAL_CPU</code> and <code>WHARF_MAX_TOTAL_MEMORY_MB</code> stop a shared host from being overcommitted on create and on resize. The limits are cgroup ceilings, not reservations: idle databases use little.</p>
+<h2 id="backing-up-wharf-itself"><a class="anchor" href="#backing-up-wharf-itself" aria-hidden="true">#</a>Backing up Wharf itself</h2>
+<p>Wharf&#39;s own state is one SQLite file in the <code>wharf-control-plane-data</code> volume, plus local backups beside it. Copy the volume, or enable offsite backups so the data that matters is off the machine.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/security/"><span>Previous</span>Security</a><a class="next" href="/docs/roadmap/"><span>Next</span>Roadmap</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/operations.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#prometheus">Prometheus</a></li><li><a href="#webhook-alerts">Webhook alerts</a></li><li><a href="#insights">Insights</a></li><li><a href="#logs-and-metrics-per-database">Logs and metrics per database</a></li><li><a href="#reconciliation">Reconciliation</a></li><li><a href="#capacity-planning">Capacity planning</a></li><li><a href="#backing-up-wharf-itself">Backing up Wharf itself</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

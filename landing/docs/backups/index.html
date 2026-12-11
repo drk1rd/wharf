@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Backups and offsite storage (S3, R2, B2) · Wharf</title>
+<meta name="description" content="Scheduled and on-demand backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore and download.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/backups/">
+<meta property="og:title" content="Backups and offsite storage (S3, R2, B2)">
+<meta property="og:description" content="Scheduled and on-demand backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore and download.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/backups/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Backups and restore","description":"Scheduled and on-demand backups for every engine, uploaded to S3, Cloudflare R2, Backblaze B2 or MinIO, with restore and download.","url":"https://wharf.drk1rd.com/docs/backups/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Backups and restore","item":"https://wharf.drk1rd.com/docs/backups/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/" aria-current="page">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Backups and restore</span></nav>
+    <article class="prose">
+      <h1>Backups and restore</h1>
+      
+      <p>Every engine can be backed up and restored, on demand or on a schedule, to this server&#39;s disk and optionally to any S3-compatible bucket.</p>
+<h2 id="on-demand"><a class="anchor" href="#on-demand" aria-hidden="true">#</a>On demand</h2>
+<p><strong>Advanced → Backups &amp; branching → Create backup now</strong>, or:</p>
+<div class="code"><pre><code class="lang-bash">wharf backup orders
+curl -X POST -H &quot;Authorization: Bearer $TOKEN&quot; https://wharf.example.com/api/instances/&lt;id&gt;/backups</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<div class="table"><table><thead><tr><th>Engine</th><th>How</th></tr></thead><tbody><tr><td>PostgreSQL</td><td><code>pg_dump</code> inside the container, restored with <code>psql</code></td></tr><tr><td>MySQL</td><td><code>mysqldump --no-tablespaces</code>, restored with <code>mysql</code></td></tr><tr><td>MongoDB</td><td><code>mongodump --archive</code>, restored with <code>mongorestore</code></td></tr><tr><td>Redis</td><td>every key&#39;s <code>DUMP</code> plus its TTL, restored with <code>RESTORE ... REPLACE</code></td></tr><tr><td>ClickHouse</td><td>each table&#39;s <code>SHOW CREATE</code> plus its rows as <code>JSONEachRow</code>, over the HTTP interface</td></tr></tbody></table></div>
+<p>Backups are logical dumps, so they&#39;re portable: a Postgres backup restores into any Postgres of the same or newer major version, inside Wharf or not. <strong>Download</strong> in the backups table, or <code>GET /api/instances/:id/backups/:backupId/download</code>, gives you the file. Downloads are recorded in the Activity log.</p>
+<h2 id="on-a-schedule"><a class="anchor" href="#on-a-schedule" aria-hidden="true">#</a>On a schedule</h2>
+<p>Set an interval (6 hours, 24 hours or 7 days) and how many to keep. The oldest are deleted, from disk and from the bucket, once a new one lands. The scheduler runs every minute. A database that&#39;s stopped or unreachable is skipped and tried again on the next tick.</p>
+<h2 id="offsite-s3-r2-b2-minio"><a class="anchor" href="#offsite-s3-r2-b2-minio" aria-hidden="true">#</a>Offsite: S3, R2, B2, MinIO</h2>
+<p>Set a bucket and keys, and every backup is uploaded right after it&#39;s taken:</p>
+<div class="code"><pre><code class="lang-bash"># Cloudflare R2
+WHARF_BACKUP_S3_BUCKET=wharf-backups
+WHARF_BACKUP_S3_ENDPOINT=https://&lt;account-id&gt;.r2.cloudflarestorage.com
+WHARF_BACKUP_S3_REGION=auto
+WHARF_BACKUP_S3_ACCESS_KEY_ID=...
+WHARF_BACKUP_S3_SECRET_ACCESS_KEY=...</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<div class="table"><table><thead><tr><th>Store</th><th>Endpoint</th><th>Region</th><th>Path style</th></tr></thead><tbody><tr><td>AWS S3</td><td>(leave unset)</td><td>your bucket&#39;s region</td><td><code>false</code></td></tr><tr><td>Cloudflare R2</td><td><code>https://&lt;account&gt;.r2.cloudflarestorage.com</code></td><td><code>auto</code></td><td><code>false</code></td></tr><tr><td>Backblaze B2</td><td><code>https://s3.&lt;region&gt;.backblazeb2.com</code></td><td>e.g. <code>us-west-004</code></td><td><code>false</code></td></tr><tr><td>MinIO, RustFS, Garage</td><td>your server&#39;s URL</td><td><code>us-east-1</code></td><td><code>true</code></td></tr></tbody></table></div>
+<p>Objects are stored at <code>&lt;prefix&gt;backups/&lt;database-id&gt;/&lt;backup-id&gt;.&lt;ext&gt;</code>. The backups table marks each backup <strong>offsite</strong> or <strong>this server</strong>, and Prometheus gets <code>wharf_backups{location=&quot;offsite&quot;|&quot;local_only&quot;}</code>. If an upload fails, the backup still succeeds locally, the failure is logged, and the backup stays marked local-only.</p>
+<p><code>WHARF_BACKUP_KEEP_LOCAL=false</code> deletes the local copy after a successful upload, so backups live only in the bucket. Restores and downloads fetch from the bucket transparently whenever the local file isn&#39;t there. That&#39;s also how you recover after losing the server&#39;s disk: restore a fresh Wharf&#39;s metadata volume, or download the dump from the bucket and load it with the engine&#39;s own tools.</p>
+<p>Wharf signs requests with AWS Signature V4 itself, with no SDK. The signer is tested against AWS&#39;s published example, and the full upload, local loss and restore path is tested against a real S3 server in CI.</p>
+<h2 id="restore"><a class="anchor" href="#restore" aria-hidden="true">#</a>Restore</h2>
+<p><strong>Restore</strong> on a backup replays it into the same database. Logical restores add to what&#39;s there: for a clean restore, drop the tables first or restore into a fresh <a href="/docs/branching/">branch</a> and compare.</p>
+<h2 id="what-this-isn39t-yet"><a class="anchor" href="#what-this-isn39t-yet" aria-hidden="true">#</a>What this isn&#39;t (yet)</h2>
+<p>Point-in-time recovery from continuous WAL or binlog archiving isn&#39;t built. The smallest gap between restore points is your schedule interval. It&#39;s on the <a href="/docs/roadmap/">roadmap</a>.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/branching/"><span>Previous</span>Branches and throwaway databases</a><a class="next" href="/docs/api/"><span>Next</span>API</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/backups.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#on-demand">On demand</a></li><li><a href="#on-a-schedule">On a schedule</a></li><li><a href="#offsite-s3-r2-b2-minio">Offsite: S3, R2, B2, MinIO</a></li><li><a href="#restore">Restore</a></li><li><a href="#what-this-isn39t-yet">What this isn&amp;#39;t (yet)</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

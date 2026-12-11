@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Engines: Postgres, MySQL, MongoDB, Redis and ClickHouse · Wharf</title>
+<meta name="description" content="The database engines and versions Wharf runs, Postgres flavors with pgvector, PostGIS and TimescaleDB, connection URLs, fixed ports and resources.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/engines/">
+<meta property="og:title" content="Engines: Postgres, MySQL, MongoDB, Redis and ClickHouse">
+<meta property="og:description" content="The database engines and versions Wharf runs, Postgres flavors with pgvector, PostGIS and TimescaleDB, connection URLs, fixed ports and resources.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/engines/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Engines","description":"The database engines and versions Wharf runs, Postgres flavors with pgvector, PostGIS and TimescaleDB, connection URLs, fixed ports and resources.","url":"https://wharf.drk1rd.com/docs/engines/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Engines","item":"https://wharf.drk1rd.com/docs/engines/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/" aria-current="page">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Engines</span></nav>
+    <article class="prose">
+      <h1>Engines</h1>
+      
+      <p>Each engine is the official upstream image, orchestrated, never forked. A database is one container, one named volume (<code>wharf-&lt;id&gt;</code>) and one fixed host port.</p>
+<div class="table"><table><thead><tr><th>Engine</th><th>Versions</th><th>Flavors</th><th>TLS</th><th>Backup method</th><th>Insights from</th></tr></thead><tbody><tr><td>PostgreSQL</td><td>17 (default), 16, 15, 14</td><td>Standard, pgvector, PostGIS, TimescaleDB</td><td>yes</td><td><code>pg_dump</code> / <code>psql</code></td><td><code>pg_stat_statements</code></td></tr><tr><td>MySQL</td><td>8.4 (default), 8.0</td><td></td><td>yes</td><td><code>mysqldump</code> / <code>mysql</code></td><td><code>performance_schema</code></td></tr><tr><td>MongoDB</td><td>7 (default), 6</td><td></td><td>yes</td><td><code>mongodump</code> / <code>mongorestore</code></td><td></td></tr><tr><td>Redis</td><td>7 (default), 6</td><td></td><td></td><td>per-key <code>DUMP</code> / <code>RESTORE</code></td><td><code>SLOWLOG</code></td></tr><tr><td>ClickHouse</td><td>26.3 LTS (default), 25.8 LTS</td><td></td><td></td><td>schema + <code>JSONEachRow</code> over HTTP</td><td><code>system.query_log</code></td></tr></tbody></table></div>
+<h2 id="postgres-flavors"><a class="anchor" href="#postgres-flavors" aria-hidden="true">#</a>Postgres flavors</h2>
+<p>A flavor is a different upstream image of the same Postgres major version, with extensions already installed and created in the <code>app</code> database.</p>
+<div class="table"><table><thead><tr><th>Flavor</th><th>Image</th><th>Created for you</th></tr></thead><tbody><tr><td>Standard</td><td><code>postgres:&lt;v&gt;-alpine</code></td><td><code>pg_stat_statements</code></td></tr><tr><td>pgvector</td><td><code>pgvector/pgvector:pg&lt;v&gt;</code></td><td><code>vector</code>, <code>pg_stat_statements</code></td></tr><tr><td>PostGIS</td><td><code>postgis/postgis:&lt;v&gt;-3.5-alpine</code></td><td><code>postgis</code>, <code>pg_stat_statements</code></td></tr><tr><td>TimescaleDB</td><td><code>timescale/timescaledb:latest-pg&lt;v&gt;</code></td><td><code>timescaledb</code>, <code>pg_stat_statements</code></td></tr></tbody></table></div>
+<div class="code"><pre><code class="lang-bash">wharf create postgres --flavor pgvector</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p><code>pg_stat_statements</code> is preloaded on every flavor. It powers <strong>Insights</strong> and costs next to nothing. Databases created before Wharf 0.2 don&#39;t preload it, and their Insights tab says so.</p>
+<p>Branches keep their source&#39;s flavor.</p>
+<h2 id="connection-urls"><a class="anchor" href="#connection-urls" aria-hidden="true">#</a>Connection URLs</h2>
+<div class="table"><table><thead><tr><th>Engine</th><th>Format</th></tr></thead><tbody><tr><td>PostgreSQL</td><td><code>postgres://wharf:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;/app</code></td></tr><tr><td>MySQL</td><td><code>mysql://wharf:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;/app</code></td></tr><tr><td>MongoDB</td><td><code>mongodb://wharf:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;/app?authSource=admin</code></td></tr><tr><td>Redis</td><td><code>redis://:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;/0</code></td></tr><tr><td>ClickHouse</td><td><code>http://wharf:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;/?database=app</code> (HTTP interface)</td></tr></tbody></table></div>
+<p>With TLS on, Postgres URLs get <code>?sslmode=require</code>, and MySQL and MongoDB get their equivalents. The certificate is signed by a CA that this Wharf deployment creates for itself. Download the CA from Settings to verify fully (<code>sslmode=verify-full</code>).</p>
+<p>The Connect panel also gives ready-to-paste snippets for each engine&#39;s common clients: Node.js, Python, Prisma or Mongoose where they apply.</p>
+<h2 id="ports"><a class="anchor" href="#ports" aria-hidden="true">#</a>Ports</h2>
+<p>Each database gets one host port from <code>WHARF_PORT_RANGE</code> (default <code>20000-29999</code>) when it&#39;s created. The port is recorded and requested explicitly on every start, so a connection URL never changes: not on stop and start, not on a Docker or host restart. If something outside Wharf already holds a port, Wharf picks another before the database first starts.</p>
+<h2 id="resources"><a class="anchor" href="#resources" aria-hidden="true">#</a>Resources</h2>
+<p>New databases start at 1 CPU and 512 MB (Redis: 0.5 CPU and 256 MB; ClickHouse: 1 GB). Change both live from <strong>Advanced → Overview</strong> or <code>PATCH /api/instances/:id/resize</code>. The change applies to the running container&#39;s cgroup with no restart. Totals across the host can be capped with <code>WHARF_MAX_TOTAL_CPU</code> and <code>WHARF_MAX_TOTAL_MEMORY_MB</code>.</p>
+<p>Disk is the Docker volume, which grows as needed on the host&#39;s filesystem.</p>
+<h2 id="adding-an-engine"><a class="anchor" href="#adding-an-engine" aria-hidden="true">#</a>Adding an engine</h2>
+<p>An engine is a manifest (<code>control-plane/src/manifests/&lt;engine&gt;.ts</code>: image, port, credentials, connection template, backup commands, TLS) plus a data-browser adapter (<code>control-plane/src/browser/&lt;engine&gt;.ts</code>). Adding one is a pull request that touches nothing else. See <a href="https://github.com/drk1rd/wharf/blob/main/CONTRIBUTING.md" rel="noopener">CONTRIBUTING.md</a>.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/configuration/"><span>Previous</span>Configuration</a><a class="next" href="/docs/cli/"><span>Next</span>CLI</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/engines.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#postgres-flavors">Postgres flavors</a></li><li><a href="#connection-urls">Connection URLs</a></li><li><a href="#ports">Ports</a></li><li><a href="#resources">Resources</a></li><li><a href="#adding-an-engine">Adding an engine</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

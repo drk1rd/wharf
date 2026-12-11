@@ -1,0 +1,1143 @@
+# Wharf
+
+> Wharf is an open-source (Apache-2.0), self-hosted database platform. It creates PostgreSQL, MySQL, MongoDB, Redis and ClickHouse databases on your own server with Docker, hands back a connection URL, and gives each one a data browser, query editor, slow-query insights, scheduled and offsite (S3/R2/B2) backups, branches, throwaway databases with a TTL, scoped tokens and an audit log. It includes an MCP server so AI agents such as Claude Code can describe, query (read-only by default, enforced by the database), create and branch databases.
+
+---
+
+# How Wharf compares
+
+URL: https://wharf.drk1rd.com/compare/
+
+People reach for three kinds of tools to self-host databases, and Wharf sits between them:
+
+- **App platforms** (Coolify, Dokploy) deploy your apps *and* start database containers with backups. They don't help you look at or work with the data.
+- **Backend platforms** (Supabase self-hosted) give you one Postgres with an excellent table editor, plus auth, storage and functions. They're one engine and one project per stack.
+- **Database clients** (DbGate, Beekeeper Studio, pgAdmin) are good at browsing and querying, but they don't create, back up or branch anything.
+
+Wharf does the database part of all three: create a database on any of five engines, get a URL, browse and query it, back it up offsite, branch it, and hand it to an AI agent safely. It doesn't deploy apps, and it isn't a backend framework.
+
+| | Wharf | Coolify | Dokploy | Supabase (self-hosted) | DbGate |
+|---|---|---|---|---|---|
+| Creates databases | Postgres, MySQL, MongoDB, Redis, ClickHouse | Postgres, MySQL, MariaDB, MongoDB, Redis, KeyDB, Dragonfly, ClickHouse | Postgres, MySQL, MariaDB, MongoDB, Redis | one Postgres per stack | no |
+| Data browser, filters, inline editing | yes | no | no | yes (Postgres) | yes |
+| Query editor | yes | no | no | yes | yes |
+| Plain-English queries | yes (your OpenRouter key) | no | no | yes (Studio assistant) | no |
+| Slow-query insights | yes | no | no | yes | no |
+| Scheduled backups to S3-compatible storage | yes | yes | yes | your own tooling | no |
+| Branch a database | yes, with a TTL | no | no | cloud-only feature | no |
+| Throwaway databases that delete themselves | yes | no | no | no | no |
+| MCP server for AI agents | built in, read-only by default | separate community projects | separate community projects | yes (limited when self-hosted) | no |
+| Auto-generated REST API per table | yes | no | no | yes (PostgREST) | no |
+| Deploys your applications | no | yes | yes | edge functions | no |
+| Auth, storage, realtime for your app | no | no | no | yes | no |
+| Multi-server | no (one host) | yes | yes (Swarm) | no | n/a |
+
+Compiled from each project's documentation in December 2026. "No" means we couldn't find it in their docs, not that it can't be done with extra work. If something here is out of date, [open an issue](https://github.com/drk1rd/wharf/issues) and we'll fix it.
+
+**Use more than one.** Wharf runs fine next to Coolify or Dokploy on the same machine: let them deploy your apps, and let Wharf own the databases.
+
+One at a time: [vs Coolify](/compare/coolify/) · [vs Dokploy](/compare/dokploy/) · [vs Supabase](/compare/supabase/) · [vs DbGate](/compare/dbgate/)
+
+---
+
+# Wharf vs Coolify
+
+URL: https://wharf.drk1rd.com/compare/coolify/
+
+**Coolify** is an open-source, self-hosted platform for deploying applications, with hundreds of one-click services and multi-server support. Databases are one resource type among many: Coolify starts the container, gives you a connection string, and backs it up to S3 on a schedule. It's excellent at what it's for, and it has a large community.
+
+**Wharf** does only databases, and goes further with each one.
+
+## Where Coolify is the better choice
+
+- You want **one tool to deploy your apps and their databases** together, with Git push deploys, previews and domains.
+- You need **several servers** managed from one dashboard.
+- You want an engine Wharf doesn't have yet: MariaDB, KeyDB or Dragonfly.
+
+## Where Wharf goes further
+
+| | Wharf | Coolify |
+|---|---|---|
+| See and edit data in the browser | tables, filters, inline edits, CSV/JSON import and export | use an external client |
+| Query editor with history | yes | no |
+| Ask in plain English | yes | no |
+| Slowest queries | pg_stat_statements, performance_schema, query_log, SLOWLOG | no |
+| Branch a database | one click or `wharf branch`, with a TTL | no |
+| Throwaway databases | `--ttl 2h`, deleted on time | no |
+| AI agents | built-in MCP server, read-only tokens enforced by the database | not built in |
+| Postgres extensions | pgvector, PostGIS, TimescaleDB as one click | choose an image yourself |
+| Per-database scoped tokens and audit log | yes | team-level permissions |
+| REST API for each table | yes | no |
+
+## Using both
+
+They coexist on one host. Deploy apps with Coolify, create their databases in Wharf, and paste Wharf's `DATABASE_URL` into the Coolify app's environment. Wharf's databases publish ports from `20000-29999` by default (`WHARF_PORT_RANGE`), clear of Coolify's own.
+
+Migrating a database from a Coolify container to Wharf: create one in Wharf, then `pg_dump` from the old connection URL and `psql` into the new one.
+
+---
+
+# Wharf vs Dokploy
+
+URL: https://wharf.drk1rd.com/compare/dokploy/
+
+**Dokploy** is a fast-growing open-source platform for deploying applications and Docker Compose stacks, with Postgres, MySQL, MariaDB, MongoDB and Redis as built-in database resources, S3 backups, and multi-node deployments on Docker Swarm. It's clean, quick to set up, and good at getting apps online.
+
+**Wharf** is the tool for the databases themselves.
+
+## Where Dokploy is the better choice
+
+- You need **app deployment**: Git, Dockerfiles, Compose, domains and certificates.
+- You run a **Swarm cluster** and want databases scheduled across nodes.
+- You want MariaDB today.
+
+## Where Wharf goes further
+
+| | Wharf | Dokploy |
+|---|---|---|
+| Browse, filter and edit rows | yes, for all five engines | no built-in data UI |
+| Query editor, export, import | yes | no |
+| Branches with a TTL | yes | no |
+| Throwaway databases | yes | no |
+| Insights (slow queries) | yes | no |
+| MCP server for AI agents | built in | not built in |
+| Postgres with pgvector, PostGIS, TimescaleDB | one click | pick an image yourself |
+| ClickHouse | yes | no |
+| Prometheus metrics per database | yes | monitoring add-ons |
+
+## Using both
+
+Run Dokploy for applications and Wharf for databases on the same host or on separate ones. Wharf's connection URLs drop into Dokploy's environment variables as-is.
+
+---
+
+# Wharf vs self-hosted Supabase
+
+URL: https://wharf.drk1rd.com/compare/supabase/
+
+**Supabase** is a backend platform built on one Postgres database: Studio (an excellent table editor and SQL editor), an auto-generated REST and GraphQL API, auth, file storage, realtime and edge functions. The hosted service is polished. Self-hosting runs the same stack in Docker Compose, community-supported, with one project per stack. Branching and some AI features are features of the hosted platform.
+
+**Wharf** hosts databases: many of them, on five engines, each with a browser, backups and branches.
+
+## Where Supabase is the better choice
+
+- You're building an app and want **auth, storage, realtime and an API** from one product.
+- You want **row-level security** policies designed and tested in a UI.
+- You're happy on Supabase's cloud, where branching, point-in-time recovery and the AI assistant are most complete.
+
+## Where Wharf goes further for self-hosters
+
+| | Wharf | Supabase self-hosted |
+|---|---|---|
+| Databases per installation | as many as the host holds | one Postgres per stack |
+| Engines | Postgres, MySQL, MongoDB, Redis, ClickHouse | Postgres |
+| Branching | yes, self-hosted, with a TTL | hosted platform only |
+| Throwaway databases | yes | no |
+| MCP for agents | built in, read-only by default, works fully self-hosted | available; some tools need the hosted platform |
+| Offsite backups to S3 or R2 | built in, scheduled | your own tooling |
+| Footprint | 2 small containers plus each database | about a dozen services |
+
+## Using both
+
+A common setup: Supabase for the main app's backend, and Wharf for everything around it, such as a Redis cache, a ClickHouse for analytics, and throwaway Postgres databases for tests and agents.
+
+---
+
+# Wharf vs DbGate
+
+URL: https://wharf.drk1rd.com/compare/dbgate/
+
+**DbGate** is an open-source database client, desktop or web, for Postgres, MySQL, SQL Server, MongoDB, Redis, ClickHouse, SQLite and more. It has a strong data grid, query editor, schema compare and import/export. If you already have databases and want one good client for all of them, it's a fine choice.
+
+**Wharf** creates and runs the databases too.
+
+| | Wharf | DbGate |
+|---|---|---|
+| Browse, filter, edit, query | yes | yes, with more advanced grid and schema tools |
+| Connect to databases you already run | not yet (on the roadmap) | yes |
+| Create a database and get a URL | yes | no |
+| Backups, scheduled and offsite | yes | export only |
+| Branch a database, TTLs | yes | no |
+| Live resize, metrics, logs | yes | no |
+| Accounts, scoped tokens, audit log | yes | team edition |
+| MCP server | yes | no |
+| Engines | 5 | many more |
+
+**Use DbGate** to browse databases you don't host yourself, or for schema compare. **Use Wharf** when you want the database itself handled. They work together: paste a Wharf connection URL into DbGate.
+
+---
+
+# Install Wharf
+
+URL: https://wharf.drk1rd.com/docs/install/
+
+Wharf runs as two containers next to the Docker daemon on one machine: the **control plane** (API, scheduler, MCP server) and the **web** UI. Every database you create is another container on the same machine, with its own volume and a fixed port.
+
+You need Docker Engine 24+ with the Compose v2 plugin, on Linux, macOS or Windows (WSL2). Images are published for `linux/amd64` and `linux/arm64`, so a Raspberry Pi 5, an Ampere or Graviton VPS and an Apple Silicon Mac all work.
+
+## One command
+
+```bash
+curl -fsSL https://wharf.drk1rd.com/install.sh | sh
+```
+
+The script checks for Docker, downloads the Compose file for the latest release into `~/wharf` (set `WHARF_HOME` to change it), writes a `.env` with a generated admin token, and starts Wharf. It doesn't install Docker and doesn't need root beyond access to the Docker socket. Read it first if you like: [install.sh](https://github.com/drk1rd/wharf/blob/main/install.sh).
+
+Open `http://<your-server>:5173`. The first screen asks where this deployment lives (an IP or a domain, used to build connection URLs) and then creates your **superadmin** account. Nothing works until that account exists, so a fresh instance is never open to anyone.
+
+## Docker Compose by hand
+
+```bash
+mkdir wharf && cd wharf
+curl -fsSLO https://raw.githubusercontent.com/drk1rd/wharf/main/deploy/docker-compose.yml
+docker compose up -d
+```
+
+| Service | Default address | What it is |
+|---|---|---|
+| web | `http://localhost:5173` | the UI, and a proxy for `/api`, `/mcp` and `/metrics` |
+| control-plane | `http://localhost:8080` | the API, MCP at `/mcp`, Prometheus at `/metrics` |
+
+Pin a release with `WHARF_VERSION=v0.2.0`. Without it, Compose pulls `latest`. Everything else is optional; see [Configuration](/docs/configuration/).
+
+## Upgrading
+
+```bash
+cd ~/wharf
+curl -fsSL https://wharf.drk1rd.com/install.sh | sh     # or: docker compose pull && docker compose up -d
+```
+
+Your metadata lives in the `wharf-control-plane-data` volume and every database in its own `wharf-<id>` volume. An upgrade replaces the two Wharf containers and never touches either. Schema changes to Wharf's own SQLite store are additive and run on start.
+
+Databases keep running while the control plane restarts. On start, Wharf reconciles what Docker reports with what it has recorded. A database whose container was stopped outside Wharf shows as stopped, not as running with a dead URL.
+
+## HTTPS and a domain
+
+Put any reverse proxy in front of port 5173 and set `WHARF_COOKIE_SECURE=true` so session cookies are marked `Secure`. With Caddy:
+
+```
+wharf.example.com {
+  reverse_proxy localhost:5173
+}
+```
+
+For a quick trial from a laptop, `cloudflared tunnel --url http://localhost:5173` gives you a public HTTPS URL without opening ports.
+
+This covers the web UI and API. Database connections go straight to their own ports, not through the proxy: see [Security](/docs/security/) for `WHARF_BIND_ADDRESS` and per-database TLS.
+
+## From source
+
+```bash
+git clone https://github.com/drk1rd/wharf && cd wharf/deploy
+docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
+```
+
+For development without containers for Wharf itself (databases still run in Docker):
+
+```bash
+npm install
+npm run dev:control-plane   # :8080, talks to /var/run/docker.sock
+npm run dev:web             # :5173, proxies /api to :8080
+```
+
+## Uninstalling
+
+```bash
+cd ~/wharf && docker compose down        # stops Wharf, keeps every database running
+```
+
+Delete databases from the UI or with `wharf rm` first if you want them gone. `docker compose down -v` also removes Wharf's own metadata volume, after which Wharf no longer knows about databases still running.
+
+---
+
+# Configuration
+
+URL: https://wharf.drk1rd.com/docs/configuration/
+
+Wharf is configured with environment variables on the control-plane container. In the Compose deployment, put them in the `.env` file next to `docker-compose.yml`. Every variable is optional.
+
+The public host and the default TLS setting can also be changed at runtime from **Settings → Deployment**. An environment variable, when set, always wins.
+
+## Access
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_TOKEN` | unset | An admin credential for automation, sent as `x-wharf-token` or `Authorization: Bearer`. Sees and manages everything. The installer generates one. |
+| `WHARF_COOKIE_SECURE` | `false` | Set `true` once the UI is served over HTTPS. |
+
+People sign in with accounts. The first account becomes superadmin. Scripts and AI agents use [personal access tokens](/docs/security/#tokens).
+
+## Network
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_PUBLIC_HOST` | `localhost` | Host put in connection URLs. Also settable in Settings. |
+| `WHARF_BIND_ADDRESS` | `0.0.0.0` | Where database ports are published. `127.0.0.1` keeps them on this machine only. |
+| `WHARF_PORT_RANGE` | `20000-29999` | Host ports allocated to databases. Each database keeps one port for its lifetime. |
+| `WHARF_DOCKER_NETWORK` | unset (`wharf` in Compose) | Docker network shared by the control plane and databases. When set, Wharf talks to databases by container name. |
+| `WHARF_PROBE_HOST` | the public host | How the control plane reaches a database's published port when no shared network is set. |
+| `PORT` | `8080` | Control-plane listen port. |
+
+## Capacity
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_MAX_INSTANCES` | `0` (no cap) | Total databases this Wharf will create. |
+| `WHARF_MAX_TOTAL_CPU` | `0` | Combined CPU cores reserved across all databases, checked on create and on resize. |
+| `WHARF_MAX_TOTAL_MEMORY_MB` | `0` | Combined memory reserved across all databases. |
+
+## Backups
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_DATA_DIR` | `/data` in the image | SQLite metadata and local backup files. |
+| `WHARF_BACKUP_S3_BUCKET` | unset | Turns on offsite backups, together with the two keys below. |
+| `WHARF_BACKUP_S3_ACCESS_KEY_ID` | unset | |
+| `WHARF_BACKUP_S3_SECRET_ACCESS_KEY` | unset | |
+| `WHARF_BACKUP_S3_ENDPOINT` | AWS for the region | e.g. `https://<account>.r2.cloudflarestorage.com` |
+| `WHARF_BACKUP_S3_REGION` | `us-east-1` | `auto` for Cloudflare R2. |
+| `WHARF_BACKUP_S3_PREFIX` | `wharf/` | Key prefix inside the bucket. |
+| `WHARF_BACKUP_S3_FORCE_PATH_STYLE` | `false` | `true` for MinIO, RustFS and most self-hosted stores. |
+| `WHARF_BACKUP_KEEP_LOCAL` | `true` | `false` keeps backups only in the bucket. |
+
+See [Backups](/docs/backups/).
+
+## AI
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_MCP_ALLOW_WRITES` | `true` | `false` refuses `run_query` with `allow_writes` over MCP, even for full-access tokens. |
+| `OPENROUTER_API_KEY` | unset | Turns on **Ask your data** in the UI. Each user picks a model. |
+
+## Monitoring and alerts
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_METRICS_TOKEN` | unset | Bearer token Prometheus sends to `GET /metrics`. Superadmins can always read it. |
+| `WHARF_ALERT_WEBHOOK_URL` | unset | JSON POST on resource or slow-query alerts. |
+| `WHARF_ALERT_CPU_THRESHOLD_PERCENT` | `90` | |
+| `WHARF_ALERT_MEMORY_THRESHOLD_PERCENT` | `90` | |
+| `WHARF_ALERT_SLOW_QUERY_MS` | `5000` | |
+| `WHARF_ALERT_COOLDOWN_MINUTES` | `30` | Per database, per alert type. |
+
+## Other
+
+| Variable | Default | |
+|---|---|---|
+| `WHARF_SEED_SAMPLE_DATA` | `true` | A few sample rows in each new database, so the browser isn't empty. |
+| `WHARF_SCHEDULER_INTERVAL_MS` | `60000` | How often backups, TTL expiry, alerts and reconciliation run. |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` | |
+
+---
+
+# Engines
+
+URL: https://wharf.drk1rd.com/docs/engines/
+
+Each engine is the official upstream image, orchestrated, never forked. A database is one container, one named volume (`wharf-<id>`) and one fixed host port.
+
+| Engine | Versions | Flavors | TLS | Backup method | Insights from |
+|---|---|---|---|---|---|
+| PostgreSQL | 17 (default), 16, 15, 14 | Standard, pgvector, PostGIS, TimescaleDB | yes | `pg_dump` / `psql` | `pg_stat_statements` |
+| MySQL | 8.4 (default), 8.0 | | yes | `mysqldump` / `mysql` | `performance_schema` |
+| MongoDB | 7 (default), 6 | | yes | `mongodump` / `mongorestore` | |
+| Redis | 7 (default), 6 | | | per-key `DUMP` / `RESTORE` | `SLOWLOG` |
+| ClickHouse | 26.3 LTS (default), 25.8 LTS | | | schema + `JSONEachRow` over HTTP | `system.query_log` |
+
+## Postgres flavors
+
+A flavor is a different upstream image of the same Postgres major version, with extensions already installed and created in the `app` database.
+
+| Flavor | Image | Created for you |
+|---|---|---|
+| Standard | `postgres:<v>-alpine` | `pg_stat_statements` |
+| pgvector | `pgvector/pgvector:pg<v>` | `vector`, `pg_stat_statements` |
+| PostGIS | `postgis/postgis:<v>-3.5-alpine` | `postgis`, `pg_stat_statements` |
+| TimescaleDB | `timescale/timescaledb:latest-pg<v>` | `timescaledb`, `pg_stat_statements` |
+
+```bash
+wharf create postgres --flavor pgvector
+```
+
+`pg_stat_statements` is preloaded on every flavor. It powers **Insights** and costs next to nothing. Databases created before Wharf 0.2 don't preload it, and their Insights tab says so.
+
+Branches keep their source's flavor.
+
+## Connection URLs
+
+| Engine | Format |
+|---|---|
+| PostgreSQL | `postgres://wharf:<password>@<host>:<port>/app` |
+| MySQL | `mysql://wharf:<password>@<host>:<port>/app` |
+| MongoDB | `mongodb://wharf:<password>@<host>:<port>/app?authSource=admin` |
+| Redis | `redis://:<password>@<host>:<port>/0` |
+| ClickHouse | `http://wharf:<password>@<host>:<port>/?database=app` (HTTP interface) |
+
+With TLS on, Postgres URLs get `?sslmode=require`, and MySQL and MongoDB get their equivalents. The certificate is signed by a CA that this Wharf deployment creates for itself. Download the CA from Settings to verify fully (`sslmode=verify-full`).
+
+The Connect panel also gives ready-to-paste snippets for each engine's common clients: Node.js, Python, Prisma or Mongoose where they apply.
+
+## Ports
+
+Each database gets one host port from `WHARF_PORT_RANGE` (default `20000-29999`) when it's created. The port is recorded and requested explicitly on every start, so a connection URL never changes: not on stop and start, not on a Docker or host restart. If something outside Wharf already holds a port, Wharf picks another before the database first starts.
+
+## Resources
+
+New databases start at 1 CPU and 512 MB (Redis: 0.5 CPU and 256 MB; ClickHouse: 1 GB). Change both live from **Advanced → Overview** or `PATCH /api/instances/:id/resize`. The change applies to the running container's cgroup with no restart. Totals across the host can be capped with `WHARF_MAX_TOTAL_CPU` and `WHARF_MAX_TOTAL_MEMORY_MB`.
+
+Disk is the Docker volume, which grows as needed on the host's filesystem.
+
+## Adding an engine
+
+An engine is a manifest (`control-plane/src/manifests/<engine>.ts`: image, port, credentials, connection template, backup commands, TLS) plus a data-browser adapter (`control-plane/src/browser/<engine>.ts`). Adding one is a pull request that touches nothing else. See [CONTRIBUTING.md](https://github.com/drk1rd/wharf/blob/main/CONTRIBUTING.md).
+
+---
+
+# CLI
+
+URL: https://wharf.drk1rd.com/docs/cli/
+
+```bash
+npm install -g wharfdb     # then: wharf ...
+npx wharfdb ...            # or without installing
+```
+
+Point it at your Wharf with `WHARF_API_URL` (default `http://localhost:8080`), then sign in:
+
+```bash
+export WHARF_API_URL=https://wharf.example.com   # the web address works; so does http://host:8080
+wharf login            # prompts for email and password; session saved in ~/.wharf (0600)
+```
+
+For scripts and CI, set `WHARF_TOKEN` to a personal access token (`wharf token create`) instead. A token always takes precedence over a saved login.
+
+Every command takes a database **name or id**, and `--json` gives machine-readable output.
+
+## Databases
+
+```bash
+wharf create postgres                        # pg, mysql, mongo, redis, ch also work
+wharf create postgres --flavor pgvector      # or postgis, timescaledb
+wharf create redis --ttl 2h                  # deletes itself in 2 hours (30m, 2h, 7d)
+wharf create mysql --name orders --tls
+wharf create postgres --env >> .env          # prints only DATABASE_URL=...
+wharf ls
+wharf url orders                             # the connection URL
+wharf url orders --browse                    # ...and open it in the web UI
+wharf env orders --key ORDERS_DB_URL         # ORDERS_DB_URL=...
+wharf open orders                            # web UI
+wharf stop orders && wharf start orders      # same port, same URL
+wharf ttl scratch 1d                         # or: wharf ttl scratch forever
+wharf rm scratch                             # asks you to type the name; -y to skip
+```
+
+## Data
+
+```bash
+wharf q orders "select count(*) from orders"                 # read-only, enforced by the database
+wharf q orders "update orders set paid = true" --write
+wharf q cache "HGETALL user:1"
+wharf q events '{"collection": "events", "filter": {"type": "signup"}, "limit": 20}'
+wharf insights orders                                         # slowest queries
+```
+
+## Branches and backups
+
+```bash
+wharf branch orders --name orders-migration --ttl 1d
+wharf backup orders
+wharf backups orders
+```
+
+## Tokens and agents
+
+```bash
+wharf token create --name ci                # full access
+wharf token create --name analyst --read-only
+wharf token list
+wharf token revoke <id>
+wharf mcp                                   # set up Claude Code with a read-only token
+```
+
+## Accounts
+
+```bash
+wharf signup      # the first account on a fresh Wharf becomes superadmin
+wharf login
+wharf whoami
+wharf logout
+```
+
+`WHARF_EMAIL` and `WHARF_PASSWORD` work for non-interactive login. `WHARF_WEB_URL` sets where `open` and `--browse` go. The default is the API URL with `:8080` replaced by `:5173`.
+
+---
+
+# MCP: databases for AI agents
+
+URL: https://wharf.drk1rd.com/docs/mcp/
+
+Wharf includes an MCP server, so Claude Code, Cursor, Codex or any MCP client can list, create, branch, describe and query databases on your own server. It speaks Streamable HTTP at:
+
+- `https://<your-wharf>/mcp`, the web address, proxied by the web container
+- `http://<your-wharf>:8080/mcp`, the control plane directly
+
+There's nothing extra to run or install.
+
+## Connect
+
+Create a personal access token in **Settings → Access tokens & AI agents**. Read-only is the default. The panel shows the exact command for your client with the token filled in. Or, from a terminal signed in to Wharf:
+
+```bash
+wharf mcp                 # prints the `claude mcp add ...` line with a new read-only token
+wharf mcp --write         # a full-access token instead
+wharf mcp --client cursor # JSON for ~/.cursor/mcp.json
+```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http wharf https://wharf.example.com/mcp \
+  --header "Authorization: Bearer wpat_..."
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "wharf": {
+      "url": "https://wharf.example.com/mcp",
+      "headers": { "Authorization": "Bearer wpat_..." }
+    }
+  }
+}
+```
+
+## Tools
+
+| Tool | Writes? | What it does |
+|---|---|---|
+| `list_engines` | | Engines, versions and flavors this Wharf can create |
+| `list_databases` | | Every database the token's user can see, with connection strings |
+| `get_database` | | One database, by id or name |
+| `describe_schema` | | Tables and columns, collections and fields, or sampled Redis keys |
+| `run_query` | only with `allow_writes` | SQL, a Redis command, or `{"collection", "filter"}` for MongoDB |
+| `query_insights` | | The slowest queries the engine has recorded |
+| `get_metrics` | | Live CPU, memory, network and disk I/O |
+| `get_logs` | | Recent server log lines |
+| `list_backups` | | Backups, newest first, and whether each is offsite |
+| `create_database` | yes | Create and wait until ready. `ttl_minutes` makes it delete itself. |
+| `branch_database` | yes | Copy a database's data into a new one, optionally with a TTL |
+| `create_backup` | yes | Back up now |
+| `delete_database` | yes | Requires `confirm` set to the database's exact name |
+
+Tools take a database **id or name**, so an agent can say `run_query(database: "app-db", ...)`.
+
+## Read-only by default, in three layers
+
+1. **A read-only token never sees a write tool.** `tools/list` leaves them out, and calling one anyway is a protocol error. The same token is refused on every mutating REST route.
+2. **`run_query` is read-only unless asked otherwise, and the database enforces it.** Postgres runs the query in a `READ ONLY` transaction over the extended protocol, so `SELECT 1; COMMIT; DROP TABLE users` can't escape it. MySQL uses a read-only transaction and accepts only read statements. ClickHouse runs with `readonly=1`. Redis allows only read commands. MongoDB queries are `find()` only. `allow_writes: true` needs a full-access token, and `WHARF_MCP_ALLOW_WRITES=false` turns it off for everyone.
+3. **Every write is audited.** `mcp.create`, `mcp.branch`, `mcp.query` (with the statement), `mcp.backup` and `mcp.delete` appear in the database's Activity log with the token's user.
+
+## Patterns that work well
+
+- **Scratch databases.** Ask the agent to create a database with `ttl_minutes: 60` for an experiment. It cleans itself up even if the agent forgets.
+- **Branch before a migration.** `branch_database` then run the migration on the branch, check it, and only then touch the original.
+- **Read-only for exploration.** Give a read-only token to agents that answer questions about production data.
+
+## Protocol details
+
+The server is stateless: no `Mcp-Session-Id`, and responses are plain JSON (`GET /mcp` returns 405). It supports protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`. Tool results include `structuredContent` alongside the text. Tool failures come back as `isError: true` results the agent can read, not as transport errors.
+
+---
+
+# Branches and throwaway databases
+
+URL: https://wharf.drk1rd.com/docs/branching/
+
+## Branches
+
+A branch is a new, independent database that starts as a copy of another one's current data. Use it to try a migration, give a teammate or an agent a sandbox, or debug against real data without touching the original.
+
+```bash
+wharf branch orders --name orders-migration
+wharf branch orders --ttl 1d          # deletes itself tomorrow
+```
+
+Or **Advanced → Backups & branching → Create a branch**, or `POST /api/instances/:id/branches` with `{"name", "ttlMinutes"}`, or the `branch_database` MCP tool.
+
+How it works: Wharf provisions a new database of the same engine, version, flavor and TLS setting, takes a logical backup of the source **while the new one boots**, and restores it into the branch. The source keeps serving traffic throughout. Time is roughly the longer of the dump and the boot, plus the restore: seconds for small databases, minutes for large ones. The branch records its parent and links back to it.
+
+A branch is a full copy, not copy-on-write. It uses its own disk and doesn't share storage with the source, so deleting either never affects the other.
+
+## Throwaway databases (TTL)
+
+Any database can be given a lifetime. When it passes, Wharf deletes the database, its volume and its backups:
+
+```bash
+wharf create postgres --ttl 30m
+wharf ttl scratch 7d          # extend
+wharf ttl scratch forever     # keep it
+```
+
+In the UI, pick a **Lifetime** in the create form. The database then shows **deletes itself in 3h**, with a **Keep forever** button. Over the API it's `ttlMinutes` on create (5 to 43200), and `PATCH /api/instances/:id/ttl` with a number or `null`.
+
+Expiry runs on the scheduler tick (every minute by default) and is recorded. Prometheus exposes `wharf_instance_expires_timestamp_seconds`.
+
+## A database per pull request
+
+Branches and TTLs together give every pull request its own database. A GitHub Actions job that branches staging, runs migrations and tests, and lets the branch expire:
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      WHARF_API_URL: ${{ secrets.WHARF_API_URL }}
+      WHARF_TOKEN: ${{ secrets.WHARF_TOKEN }}   # a personal access token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Branch staging for this PR
+        run: npx -y wharfdb branch staging-db --name pr-${{ github.event.number }} --ttl 1d --env >> $GITHUB_ENV
+      - run: npm ci && npm run migrate && npm test   # DATABASE_URL is set
+```
+
+Your CI runner needs to reach the database's port. If Wharf binds to `127.0.0.1`, use a self-hosted runner on the same network, or Tailscale.
+
+See [the guide](/guides/pr-preview-databases/) for cleanup on merge and posting the URL on the pull request.
+
+---
+
+# Backups and restore
+
+URL: https://wharf.drk1rd.com/docs/backups/
+
+Every engine can be backed up and restored, on demand or on a schedule, to this server's disk and optionally to any S3-compatible bucket.
+
+## On demand
+
+**Advanced → Backups & branching → Create backup now**, or:
+
+```bash
+wharf backup orders
+curl -X POST -H "Authorization: Bearer $TOKEN" https://wharf.example.com/api/instances/<id>/backups
+```
+
+| Engine | How |
+|---|---|
+| PostgreSQL | `pg_dump` inside the container, restored with `psql` |
+| MySQL | `mysqldump --no-tablespaces`, restored with `mysql` |
+| MongoDB | `mongodump --archive`, restored with `mongorestore` |
+| Redis | every key's `DUMP` plus its TTL, restored with `RESTORE ... REPLACE` |
+| ClickHouse | each table's `SHOW CREATE` plus its rows as `JSONEachRow`, over the HTTP interface |
+
+Backups are logical dumps, so they're portable: a Postgres backup restores into any Postgres of the same or newer major version, inside Wharf or not. **Download** in the backups table, or `GET /api/instances/:id/backups/:backupId/download`, gives you the file. Downloads are recorded in the Activity log.
+
+## On a schedule
+
+Set an interval (6 hours, 24 hours or 7 days) and how many to keep. The oldest are deleted, from disk and from the bucket, once a new one lands. The scheduler runs every minute. A database that's stopped or unreachable is skipped and tried again on the next tick.
+
+## Offsite: S3, R2, B2, MinIO
+
+Set a bucket and keys, and every backup is uploaded right after it's taken:
+
+```bash
+# Cloudflare R2
+WHARF_BACKUP_S3_BUCKET=wharf-backups
+WHARF_BACKUP_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+WHARF_BACKUP_S3_REGION=auto
+WHARF_BACKUP_S3_ACCESS_KEY_ID=...
+WHARF_BACKUP_S3_SECRET_ACCESS_KEY=...
+```
+
+| Store | Endpoint | Region | Path style |
+|---|---|---|---|
+| AWS S3 | (leave unset) | your bucket's region | `false` |
+| Cloudflare R2 | `https://<account>.r2.cloudflarestorage.com` | `auto` | `false` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | e.g. `us-west-004` | `false` |
+| MinIO, RustFS, Garage | your server's URL | `us-east-1` | `true` |
+
+Objects are stored at `<prefix>backups/<database-id>/<backup-id>.<ext>`. The backups table marks each backup **offsite** or **this server**, and Prometheus gets `wharf_backups{location="offsite"|"local_only"}`. If an upload fails, the backup still succeeds locally, the failure is logged, and the backup stays marked local-only.
+
+`WHARF_BACKUP_KEEP_LOCAL=false` deletes the local copy after a successful upload, so backups live only in the bucket. Restores and downloads fetch from the bucket transparently whenever the local file isn't there. That's also how you recover after losing the server's disk: restore a fresh Wharf's metadata volume, or download the dump from the bucket and load it with the engine's own tools.
+
+Wharf signs requests with AWS Signature V4 itself, with no SDK. The signer is tested against AWS's published example, and the full upload, local loss and restore path is tested against a real S3 server in CI.
+
+## Restore
+
+**Restore** on a backup replays it into the same database. Logical restores add to what's there: for a clean restore, drop the tables first or restore into a fresh [branch](/docs/branching/) and compare.
+
+## What this isn't (yet)
+
+Point-in-time recovery from continuous WAL or binlog archiving isn't built. The smallest gap between restore points is your schedule interval. It's on the [roadmap](/docs/roadmap/).
+
+---
+
+# API
+
+URL: https://wharf.drk1rd.com/docs/api/
+
+Everything the UI and CLI do goes through this HTTP API. Base URL: `https://<your-wharf>/api` through the web container, or `http://<host>:8080/api` directly. Send a token as `Authorization: Bearer <token>` (or `x-wharf-token`). Bodies are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
+
+```bash
+export WHARF=https://wharf.example.com/api TOKEN=wpat_...
+curl -H "Authorization: Bearer $TOKEN" $WHARF/instances
+```
+
+## Databases
+
+| Method and path | Body / query | |
+|---|---|---|
+| `GET /engines` | | engines, versions, flavors, TLS support |
+| `GET /instances` | | databases you can see |
+| `POST /instances` | `engine`, `name?`, `version?`, `flavor?`, `tls?`, `ttlMinutes?` | returns at once with `status: "creating"`; poll until `running` |
+| `GET /instances/:id` | | includes `connection.connectionString` |
+| `DELETE /instances/:id` | | deletes container, volume and backups |
+| `POST /instances/:id/stop` | | keeps data and port |
+| `POST /instances/:id/start` | | waits until queryable |
+| `PATCH /instances/:id/resize` | `cpu` (string, cores), `memoryMb` | live, no restart |
+| `PATCH /instances/:id/ttl` | `ttlMinutes` or `null` | |
+| `POST /instances/:id/branches` | `name?`, `ttlMinutes?` | returns when the branch holds the data |
+| `GET /instances/:id/metrics` | | CPU, memory, network, block I/O |
+| `GET /instances/:id/logs` | `tail` | text |
+| `GET /instances/:id/insights` | | slowest queries |
+| `GET /instances/:id/audit-log` | | |
+
+## Data
+
+| Method and path | Body / query | |
+|---|---|---|
+| `GET /instances/:id/browse/objects` | | tables or collections, with approximate row counts |
+| `GET /instances/:id/browse/objects/:name/rows` | `limit`, `offset`, `schema?`, `filters?` | `filters` is JSON: `[{"column","op","value"}]`, op `= != > < >= <= contains` |
+| `POST /instances/:id/browse/query` | `query`, `readOnly?` | read-only credentials always get the engine-enforced read-only path |
+| `POST /instances/:id/browse/import` | `format` (`csv` or `json`), `target`, `data` | |
+| `POST /instances/:id/ask` | `question`, `model?` | needs `OPENROUTER_API_KEY`; always read-only |
+
+### Table REST API (Postgres, MySQL, ClickHouse)
+
+Every table gets CRUD endpoints with no code. The table name is checked against the database's real tables.
+
+| Method and path | |
+|---|---|
+| `GET /instances/:id/api/:table?limit=&offset=` | list rows |
+| `GET /instances/:id/api/:table/:rowId?idColumn=id` | one row |
+| `POST /instances/:id/api/:table` | insert (body is the row) |
+| `PATCH /instances/:id/api/:table/:rowId?idColumn=id` | update (Postgres, MySQL) |
+| `DELETE /instances/:id/api/:table/:rowId?idColumn=id` | delete (Postgres, MySQL) |
+
+ClickHouse supports reads and inserts only. Its updates and deletes are asynchronous mutations, and returning before they apply would misstate what happened.
+
+## Backups
+
+| Method and path | Body | |
+|---|---|---|
+| `GET /instances/:id/backups` | | `id`, `size_bytes`, `created_at`, `offsite` |
+| `POST /instances/:id/backups` | | back up now |
+| `GET /instances/:id/backups/:backupId/download` | | the dump file |
+| `POST /instances/:id/restore` | `backupId` | |
+| `PATCH /instances/:id/backup-schedule` | `intervalHours` (or `null`), `retentionCount` | |
+
+## Tokens
+
+| Method and path | Body | |
+|---|---|---|
+| `GET /auth/tokens` | | your personal tokens |
+| `POST /auth/tokens` | `name?`, `readOnly?` | the token is in the response, once |
+| `DELETE /auth/tokens/:id` | | |
+| `GET /instances/:id/tokens` | | instance tokens |
+| `POST /instances/:id/tokens` | `scope` (`read` or `write`), `name?` | |
+| `DELETE /instances/:id/tokens/:tokenId` | | |
+
+## Accounts and deployment
+
+`POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET/PATCH /auth/me`. Superadmin only: `GET /users`, `PATCH /users/:id` (`isSuperadmin`), `DELETE /users/:id`, `GET/PATCH /deployment-settings`. Public: `GET /config`, `GET /tls/ca-certificate`.
+
+## Outside /api
+
+| Path | |
+|---|---|
+| `POST /mcp` | the [MCP server](/docs/mcp/) |
+| `GET /metrics` | Prometheus; `WHARF_METRICS_TOKEN` or a superadmin |
+| `GET /healthz` | `{"ok": true}` |
+
+---
+
+# Security
+
+URL: https://wharf.drk1rd.com/docs/security/
+
+Wharf controls Docker on the host it runs on. Treat access to Wharf like SSH access to that machine: only give it to people you'd trust with that.
+
+## Accounts and roles
+
+- A fresh Wharf does nothing until a **superadmin** account is created on its first screen. There's no anonymous mode.
+- Later accounts are regular users. They see and manage only the databases they created. Superadmins see everything and manage users in **Settings → Users**.
+- Passwords are hashed with scrypt. Sessions are random 256-bit tokens in an `HttpOnly`, `SameSite=Lax` cookie, `Secure` when `WHARF_COOKIE_SECURE=true`. They expire after 30 days.
+- A database's existence isn't leaked: someone without access gets a 404, not a 403.
+
+## Tokens
+
+| Token | Prefix | Acts as | Use it for |
+|---|---|---|---|
+| Personal access token | `wpat_` | you; can be **read-only** | the CLI, scripts, MCP clients |
+| Instance token | `wst_` | one database; `read` or `write` | an app or CI job that should touch only that database |
+| `WHARF_TOKEN` | any | admin | automation that manages the whole deployment |
+
+Send any of them as `Authorization: Bearer <token>` or `x-wharf-token: <token>`. Only a SHA-256 hash of personal and instance tokens is stored, so each is shown once. Revocation is immediate, and deleting a user revokes their tokens.
+
+**Read-only means read-only.** A read-only credential is refused on every mutating route by a global check, in addition to each route's own check. Its queries run through the engine's own read-only mode: Postgres `READ ONLY` transactions over the extended query protocol, MySQL read-only transactions plus a statement allowlist, ClickHouse `readonly=1`, a Redis read-command allowlist, and MongoDB `find()`. The same path runs **Ask your data**, so a model can't be talked into writing, whatever SQL it produces.
+
+## Network exposure
+
+Each database publishes one port from `WHARF_PORT_RANGE` on `WHARF_BIND_ADDRESS`:
+
+- `0.0.0.0` (default): reachable by anything that can reach the host, protected by a random 24-character password per database and, if enabled, TLS. Restrict the range with your firewall or security group.
+- `127.0.0.1`: reachable only from the host. Clients connect over SSH tunnels, Tailscale or WireGuard. The control plane still reaches databases over the private `wharf` Docker network.
+
+The web UI and API should sit behind HTTPS (see [Install](/docs/install/#https-and-a-domain)). Database traffic doesn't go through that proxy.
+
+## TLS for database connections
+
+Postgres, MySQL and MongoDB can require TLS, chosen when a database is created (the deployment default is in Settings). Wharf creates its own CA on first use and issues each database a certificate for the public host. Connection strings ask for encryption (`sslmode=require` and equivalents). Download the CA from Settings to verify certificates fully. Redis and ClickHouse don't support TLS in Wharf yet.
+
+## Audit log
+
+Every mutating action is recorded against the database with who did it: create, delete, resize, stop, start, TTL changes, backups, restores, downloads, token mint and revoke, imports, queries from the editor, and every MCP write. Entries survive the database being deleted.
+
+## Reporting a vulnerability
+
+Please don't open a public issue. See [SECURITY.md](https://github.com/drk1rd/wharf/blob/main/SECURITY.md).
+
+---
+
+# Operations
+
+URL: https://wharf.drk1rd.com/docs/operations/
+
+## Prometheus
+
+`GET /metrics` serves the Prometheus text format. Give Prometheus a bearer token:
+
+```bash
+WHARF_METRICS_TOKEN=$(openssl rand -hex 32)
+```
+
+```yaml
+scrape_configs:
+  - job_name: wharf
+    scheme: https
+    authorization: { credentials: "<WHARF_METRICS_TOKEN>" }
+    static_configs: [{ targets: ["wharf.example.com"] }]
+```
+
+| Metric | Labels |
+|---|---|
+| `wharf_build_info` | `version` |
+| `wharf_instances` | `engine`, `status` |
+| `wharf_instance_up` | `id`, `name`, `engine` |
+| `wharf_instance_cpu_percent` | as above |
+| `wharf_instance_memory_bytes`, `wharf_instance_memory_limit_bytes` | |
+| `wharf_instance_network_receive_bytes_total`, `..._transmit_bytes_total` | |
+| `wharf_instance_expires_timestamp_seconds` | databases with a TTL |
+| `wharf_backup_last_success_timestamp_seconds` | |
+| `wharf_backups` | `location` = `offsite` or `local_only` |
+| `wharf_offsite_backups_enabled` | |
+
+Two alerts worth having:
+
+```yaml
+- alert: WharfDatabaseDown
+  expr: wharf_instance_up == 0
+  for: 5m
+- alert: WharfBackupStale
+  expr: time() - wharf_backup_last_success_timestamp_seconds > 2 * 86400
+```
+
+## Webhook alerts
+
+Without Prometheus, set `WHARF_ALERT_WEBHOOK_URL` and Wharf POSTs JSON when a database crosses the CPU or memory threshold (default 90%), or a query from the editor runs longer than `WHARF_ALERT_SLOW_QUERY_MS`. Each database and alert type has a cooldown (default 30 minutes). Slack-compatible incoming webhooks work as-is.
+
+## Insights
+
+**Advanced → Insights** (or `wharf insights <db>`, or the `query_insights` MCP tool) ranks the queries a database has spent the most time on, from what the engine already tracks:
+
+| Engine | Source |
+|---|---|
+| PostgreSQL | `pg_stat_statements`, this database only |
+| MySQL | `performance_schema.events_statements_summary_by_digest` |
+| ClickHouse | `system.query_log`, last 24 hours |
+| Redis | `SLOWLOG` |
+
+Nothing extra is installed or proxied.
+
+## Logs and metrics per database
+
+**Advanced → Overview** shows live CPU, memory, network and disk I/O, and **Logs** shows the last 300 lines from the engine. Both come straight from Docker.
+
+## Reconciliation
+
+On start and every scheduler tick, Wharf compares its records with Docker. A container stopped outside Wharf is marked stopped. A missing container is marked as an error, so its URL isn't shown as working. Ports are corrected if they ever differ from what Docker reports.
+
+## Capacity planning
+
+Each database reserves its CPU and memory limit. `WHARF_MAX_INSTANCES`, `WHARF_MAX_TOTAL_CPU` and `WHARF_MAX_TOTAL_MEMORY_MB` stop a shared host from being overcommitted on create and on resize. The limits are cgroup ceilings, not reservations: idle databases use little.
+
+## Backing up Wharf itself
+
+Wharf's own state is one SQLite file in the `wharf-control-plane-data` volume, plus local backups beside it. Copy the volume, or enable offsite backups so the data that matters is off the machine.
+
+---
+
+# Roadmap
+
+URL: https://wharf.drk1rd.com/docs/roadmap/
+
+What's next, roughly in order. Open an issue or a discussion to argue for something.
+
+## Next
+
+- **Point-in-time recovery for Postgres**: continuous WAL archiving to the offsite bucket and restore to any second.
+- **Copy-on-write branches**: on ZFS or btrfs hosts, branch by snapshotting the volume instead of dump and restore, so large databases branch in seconds.
+- **Single sign-on**: OpenID Connect sign-in with viewer, operator and admin roles.
+- **Connection pooling**: an optional PgBouncer in front of Postgres.
+- **TLS for Redis and ClickHouse**.
+
+## Later
+
+- **More engines**: Valkey, MariaDB, Elasticsearch or OpenSearch, Qdrant, Neo4j.
+- **Adopt existing containers**: bring databases started by Compose, Coolify or Dokploy under Wharf's browser and backups without moving them.
+- **Saved queries and charts** from the query editor.
+- **Read replicas** for Postgres and MySQL.
+- **Multiple hosts**: one control plane placing databases across several Docker hosts.
+
+## Shipped in 0.2
+
+- MCP server for AI agents, read-only by default
+- Personal access tokens, with read-only tokens enforced by each engine
+- Offsite backups to S3, R2, B2 and MinIO; backup download
+- Throwaway databases with a TTL; TTL on branches
+- Postgres 17 with pgvector, PostGIS and TimescaleDB flavors
+- Query insights for Postgres, MySQL, ClickHouse and Redis
+- Prometheus metrics
+- Fixed ports that survive restarts; stop and start; private Docker network; bind address
+- CLI 0.2 on npm (`wharfdb`) and a one-line installer
+- arm64 images
+
+---
+
+# Give Claude Code its own databases
+
+URL: https://wharf.drk1rd.com/guides/claude-code/
+
+Coding agents are better when they can look at real data and try things against a real database. Hosted options (Neon, Prisma Postgres, Supabase) give agents databases in someone else's cloud. With Wharf they get them on your server, read-only by default, with every write in an audit log.
+
+## 1. Make a token
+
+In Wharf, open **Settings → Access tokens & AI agents**, name the token `claude-code`, and leave **Read-only** on. Or from a terminal signed in to Wharf:
+
+```bash
+npx wharfdb mcp
+```
+
+Either gives you a ready-to-run line:
+
+```bash
+claude mcp add --transport http wharf https://wharf.example.com/mcp \
+  --header "Authorization: Bearer wpat_..."
+```
+
+Run it once. `claude mcp list` should show `wharf` as connected.
+
+## 2. Ask about your data
+
+With a read-only token, Claude sees nine tools: `list_databases`, `get_database`, `describe_schema`, `run_query`, `query_insights`, `get_metrics`, `get_logs`, `list_backups` and `list_engines`. Try:
+
+> Which of my databases has the most rows in `orders`, and what are the five slowest queries on it?
+
+Claude calls `list_databases`, `describe_schema` and `run_query`, then `query_insights`. Every query runs inside the database's own read-only mode. A Postgres `READ ONLY` transaction rejects `DELETE`, and `SELECT 1; COMMIT; DROP TABLE` is refused before it runs, so nothing changes whatever SQL the model writes.
+
+## 3. Let it build, safely
+
+For development work, make a second token with **Read-only** off:
+
+```bash
+npx wharfdb mcp --write
+```
+
+Now Claude also has `create_database`, `branch_database`, `create_backup` and `delete_database`. Two habits keep this tidy:
+
+- **Ask for a TTL.** "Create a Postgres with pgvector for this experiment, delete it after two hours." Claude passes `ttl_minutes: 120`, and Wharf deletes it on time even if the session ends.
+- **Branch before migrating.** "Branch `app-db`, run the migration on the branch, and show me the schema diff." The original isn't touched until you say so.
+
+`delete_database` requires the agent to repeat the database's exact name, and every write shows up in that database's Activity log as `mcp.create`, `mcp.branch`, `mcp.query` or `mcp.delete`.
+
+## 4. Lock it down further
+
+- Set `WHARF_MCP_ALLOW_WRITES=false` to refuse write queries over MCP for every token, while still allowing agents to create and branch.
+- Give an agent an **instance token** (Advanced → Access) instead, to limit it to one database.
+- Revoke a token from Settings and it stops working on the next request.
+
+The same setup works for Cursor, Codex, Windsurf and any client that speaks MCP over Streamable HTTP. See the [MCP reference](/docs/mcp/).
+
+---
+
+# A database per pull request
+
+URL: https://wharf.drk1rd.com/guides/pr-preview-databases/
+
+Tests against an empty database miss the bugs that matter: the migration that locks a big table, the query that's fine on ten rows and slow on a million. A branch of staging per pull request catches them. Neon and PlanetScale sell this as a cloud feature. With Wharf it runs on your own server.
+
+## What you need
+
+- A Wharf your CI runners can reach, on both the API port and the database port range. GitHub-hosted runners need Wharf on a public address. If you bind databases to `127.0.0.1`, use a self-hosted runner, or Tailscale's GitHub Action.
+- A personal access token with write access in a repository secret `WHARF_TOKEN`, and your Wharf's address in `WHARF_API_URL`: the web address (`https://wharf.example.com`) or the control plane directly (`http://host:8080`).
+
+## The workflow
+
+```yaml
+name: test
+on: pull_request
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      WHARF_API_URL: ${{ secrets.WHARF_API_URL }}
+      WHARF_TOKEN: ${{ secrets.WHARF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Branch staging for this PR
+        run: |
+          npx -y wharfdb rm pr-${{ github.event.number }} -y 2>/dev/null || true
+          npx -y wharfdb branch staging-db \
+            --name pr-${{ github.event.number }} --ttl 3d --env >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run migrate      # against DATABASE_URL, the branch
+      - run: npm test
+```
+
+`--env` prints `DATABASE_URL=...`, which is appended to `$GITHUB_ENV` so later steps see it. The first `rm` replaces an older branch when the PR gets new commits.
+
+## Clean up on merge
+
+The TTL removes forgotten branches after three days. To remove them as soon as a PR closes:
+
+```yaml
+name: cleanup
+on:
+  pull_request:
+    types: [closed]
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx -y wharfdb rm pr-${{ github.event.number }} -y
+        env:
+          WHARF_API_URL: ${{ secrets.WHARF_API_URL }}
+          WHARF_TOKEN: ${{ secrets.WHARF_TOKEN }}
+```
+
+## Tips
+
+- **Mask secrets in logs.** The connection URL contains a password. GitHub masks values from `secrets`, but not values your step generates. Add `echo "::add-mask::$DATABASE_URL"` after the branch step if anything prints it.
+- **Big staging databases.** Branches are full logical copies. If staging is large, branch a trimmed `staging-ci` copy nightly and branch PRs from that.
+- **Slow migrations.** `npx wharfdb insights pr-123` after the tests shows which queries took the most time on real data.
+
+---
+
+# Offsite backups to Cloudflare R2
+
+URL: https://wharf.drk1rd.com/guides/r2-backups/
+
+A backup on the same disk as the database doesn't survive the disk. R2 is a good offsite target: S3-compatible, cheap per GB, and free to download from, which matters when you need a restore quickly.
+
+## 1. Create the bucket and a token
+
+In the Cloudflare dashboard: **R2 → Create bucket** (e.g. `wharf-backups`), then **Manage R2 API tokens → Create API token** with **Object Read & Write** on that bucket only. Note the access key ID, the secret, and your account's S3 endpoint, `https://<account-id>.r2.cloudflarestorage.com`.
+
+## 2. Point Wharf at it
+
+In `~/wharf/.env`:
+
+```bash
+WHARF_BACKUP_S3_BUCKET=wharf-backups
+WHARF_BACKUP_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+WHARF_BACKUP_S3_REGION=auto
+WHARF_BACKUP_S3_ACCESS_KEY_ID=...
+WHARF_BACKUP_S3_SECRET_ACCESS_KEY=...
+```
+
+```bash
+cd ~/wharf && docker compose up -d
+```
+
+## 3. Check it
+
+Take a backup of any database (**Create backup now**, or `wharf backup <db>`). The backups table should show it as **offsite**, and the object appears in the bucket under `wharf/backups/<database-id>/`. If it says **this server**, the upload failed: `docker compose logs control-plane` shows why (usually the endpoint or a key).
+
+Then schedule it: **Every 24 hours, keep last 14**. Pruning deletes old backups from the bucket as well as from disk.
+
+## 4. Optional: offsite only
+
+`WHARF_BACKUP_KEEP_LOCAL=false` removes the local copy after each upload. Restores and downloads then come from R2 automatically.
+
+## 5. Restoring after losing the server
+
+Every object is a plain logical dump (`.sql` for Postgres and MySQL, a `mongodump` archive, or JSON for Redis and ClickHouse). Download it from R2 and load it with the engine's tools, into Wharf or anywhere else:
+
+```bash
+psql "$DATABASE_URL" < 3f1c....sql
+```
+
+Add an R2 lifecycle rule to expire objects after, say, 90 days as a backstop to Wharf's own retention, and a Prometheus alert on `wharf_backups{location="local_only"} > 0` to catch failed uploads.
+
+---
+
+# Self-hosted pgvector for RAG
+
+URL: https://wharf.drk1rd.com/guides/pgvector/
+
+Most retrieval-augmented generation (RAG) apps don't need a separate vector database. Postgres with pgvector stores embeddings next to the rows they describe, filters with ordinary SQL, and backs up with everything else.
+
+## Create it
+
+```bash
+npx wharfdb create postgres --flavor pgvector --name rag --env >> .env
+```
+
+Or choose **pgvector** under **Extensions** in the create form. Wharf runs the official `pgvector/pgvector` image and creates the `vector` extension for you.
+
+## Store and search
+
+```sql
+CREATE TABLE chunks (
+  id bigserial PRIMARY KEY,
+  doc_id text NOT NULL,
+  content text NOT NULL,
+  embedding vector(1536) NOT NULL
+);
+
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- nearest 5 chunks to a query embedding, optionally filtered
+SELECT doc_id, content, 1 - (embedding <=> $1) AS similarity
+FROM chunks
+WHERE doc_id = ANY($2)
+ORDER BY embedding <=> $1
+LIMIT 5;
+```
+
+Run these in **Data → Query**, or from your app with `DATABASE_URL`.
+
+## Keep it healthy
+
+- **Insights** shows whether similarity queries are using the HNSW index. A sequential scan shows up as a slow, expensive query.
+- **Resize live**: HNSW builds want memory. Raise the database's memory in **Advanced → Overview** before a big index build, and lower it after. There's no restart.
+- **Back up offsite**: embeddings are expensive to recompute. Turn on a schedule and [R2 backups](/guides/r2-backups/).
+- **Experiment on a branch**: trying a different index (`ivfflat` and `lists`, or HNSW's `m` and `ef_construction`)? Branch first, then compare `EXPLAIN ANALYZE` on both.
+
+PostGIS and TimescaleDB are flavors too, if your retrieval also filters by location or time.

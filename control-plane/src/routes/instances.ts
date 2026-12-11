@@ -131,6 +131,7 @@ instancesRouter.post("/instances", async (req, res) => {
       version,
       { tls, flavor, ttlMinutes: ttlMinutes ?? undefined }
     );
+    recordAudit(row.id, req.auth!, "create", `${row.engine} ${row.version}${row.flavor ? ` ${row.flavor}` : ""}${row.expires_at ? ` ttl=${ttlMinutes}m` : ""}`);
     res.status(201).json(publicInstance(row));
   } catch (err) {
     const status = (err as Error & { status?: number }).status ?? 400;

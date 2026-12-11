@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://wharf.drk1rd.com/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/compare/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/compare/coolify/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/compare/dokploy/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/compare/supabase/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/compare/dbgate/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/install/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/configuration/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/engines/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/cli/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/mcp/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/branching/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/backups/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/api/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/security/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/operations/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/docs/roadmap/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/guides/claude-code/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/guides/pr-preview-databases/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/guides/r2-backups/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://wharf.drk1rd.com/guides/pgvector/</loc><lastmod>2026-12-11</lastmod></url>
+</urlset>

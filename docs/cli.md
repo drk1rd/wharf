@@ -8,7 +8,7 @@ npx wharfdb ...            # or without installing
 Point it at your Wharf with `WHARF_API_URL` (default `http://localhost:8080`), then sign in:
 
 ```bash
-export WHARF_API_URL=https://wharf.example.com:8080
+export WHARF_API_URL=https://wharf.example.com   # the web address works; so does http://host:8080
 wharf login            # prompts for email and password; session saved in ~/.wharf (0600)
 ```
 

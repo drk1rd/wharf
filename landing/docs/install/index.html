@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Install Wharf: self-hosted databases in one command</title>
+<meta name="description" content="Install Wharf with one command or Docker Compose on Linux, macOS or a Raspberry Pi, put it behind HTTPS, and upgrade in place.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/install/">
+<meta property="og:title" content="Install Wharf: self-hosted databases in one command">
+<meta property="og:description" content="Install Wharf with one command or Docker Compose on Linux, macOS or a Raspberry Pi, put it behind HTTPS, and upgrade in place.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/install/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Install Wharf","description":"Install Wharf with one command or Docker Compose on Linux, macOS or a Raspberry Pi, put it behind HTTPS, and upgrade in place.","url":"https://wharf.drk1rd.com/docs/install/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Install Wharf","item":"https://wharf.drk1rd.com/docs/install/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/" aria-current="page">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Install Wharf</span></nav>
+    <article class="prose">
+      <h1>Install Wharf</h1>
+      
+      <p>Wharf runs as two containers next to the Docker daemon on one machine: the <strong>control plane</strong> (API, scheduler, MCP server) and the <strong>web</strong> UI. Every database you create is another container on the same machine, with its own volume and a fixed port.</p>
+<p>You need Docker Engine 24+ with the Compose v2 plugin, on Linux, macOS or Windows (WSL2). Images are published for <code>linux/amd64</code> and <code>linux/arm64</code>, so a Raspberry Pi 5, an Ampere or Graviton VPS and an Apple Silicon Mac all work.</p>
+<h2 id="one-command"><a class="anchor" href="#one-command" aria-hidden="true">#</a>One command</h2>
+<div class="code"><pre><code class="lang-bash">curl -fsSL https://wharf.drk1rd.com/install.sh | sh</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>The script checks for Docker, downloads the Compose file for the latest release into <code>~/wharf</code> (set <code>WHARF_HOME</code> to change it), writes a <code>.env</code> with a generated admin token, and starts Wharf. It doesn&#39;t install Docker and doesn&#39;t need root beyond access to the Docker socket. Read it first if you like: <a href="https://github.com/drk1rd/wharf/blob/main/install.sh" rel="noopener">install.sh</a>.</p>
+<p>Open <code>http://&lt;your-server&gt;:5173</code>. The first screen asks where this deployment lives (an IP or a domain, used to build connection URLs) and then creates your <strong>superadmin</strong> account. Nothing works until that account exists, so a fresh instance is never open to anyone.</p>
+<h2 id="docker-compose-by-hand"><a class="anchor" href="#docker-compose-by-hand" aria-hidden="true">#</a>Docker Compose by hand</h2>
+<div class="code"><pre><code class="lang-bash">mkdir wharf &amp;&amp; cd wharf
+curl -fsSLO https://raw.githubusercontent.com/drk1rd/wharf/main/deploy/docker-compose.yml
+docker compose up -d</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<div class="table"><table><thead><tr><th>Service</th><th>Default address</th><th>What it is</th></tr></thead><tbody><tr><td>web</td><td><code>http://localhost:5173</code></td><td>the UI, and a proxy for <code>/api</code>, <code>/mcp</code> and <code>/metrics</code></td></tr><tr><td>control-plane</td><td><code>http://localhost:8080</code></td><td>the API, MCP at <code>/mcp</code>, Prometheus at <code>/metrics</code></td></tr></tbody></table></div>
+<p>Pin a release with <code>WHARF_VERSION=v0.2.0</code>. Without it, Compose pulls <code>latest</code>. Everything else is optional; see <a href="/docs/configuration/">Configuration</a>.</p>
+<h2 id="upgrading"><a class="anchor" href="#upgrading" aria-hidden="true">#</a>Upgrading</h2>
+<div class="code"><pre><code class="lang-bash">cd ~/wharf
+curl -fsSL https://wharf.drk1rd.com/install.sh | sh     # or: docker compose pull &amp;&amp; docker compose up -d</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Your metadata lives in the <code>wharf-control-plane-data</code> volume and every database in its own <code>wharf-&lt;id&gt;</code> volume. An upgrade replaces the two Wharf containers and never touches either. Schema changes to Wharf&#39;s own SQLite store are additive and run on start.</p>
+<p>Databases keep running while the control plane restarts. On start, Wharf reconciles what Docker reports with what it has recorded. A database whose container was stopped outside Wharf shows as stopped, not as running with a dead URL.</p>
+<h2 id="https-and-a-domain"><a class="anchor" href="#https-and-a-domain" aria-hidden="true">#</a>HTTPS and a domain</h2>
+<p>Put any reverse proxy in front of port 5173 and set <code>WHARF_COOKIE_SECURE=true</code> so session cookies are marked <code>Secure</code>. With Caddy:</p>
+<div class="code"><pre><code>wharf.example.com {
+  reverse_proxy localhost:5173
+}</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>For a quick trial from a laptop, <code>cloudflared tunnel --url http://localhost:5173</code> gives you a public HTTPS URL without opening ports.</p>
+<p>This covers the web UI and API. Database connections go straight to their own ports, not through the proxy: see <a href="/docs/security/">Security</a> for <code>WHARF_BIND_ADDRESS</code> and per-database TLS.</p>
+<h2 id="from-source"><a class="anchor" href="#from-source" aria-hidden="true">#</a>From source</h2>
+<div class="code"><pre><code class="lang-bash">git clone https://github.com/drk1rd/wharf &amp;&amp; cd wharf/deploy
+docker compose -f docker-compose.yml -f docker-compose.build.yml up --build</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>For development without containers for Wharf itself (databases still run in Docker):</p>
+<div class="code"><pre><code class="lang-bash">npm install
+npm run dev:control-plane   # :8080, talks to /var/run/docker.sock
+npm run dev:web             # :5173, proxies /api to :8080</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="uninstalling"><a class="anchor" href="#uninstalling" aria-hidden="true">#</a>Uninstalling</h2>
+<div class="code"><pre><code class="lang-bash">cd ~/wharf &amp;&amp; docker compose down        # stops Wharf, keeps every database running</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Delete databases from the UI or with <code>wharf rm</code> first if you want them gone. <code>docker compose down -v</code> also removes Wharf&#39;s own metadata volume, after which Wharf no longer knows about databases still running.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><span></span><a class="next" href="/docs/configuration/"><span>Next</span>Configuration</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/install.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-command">One command</a></li><li><a href="#docker-compose-by-hand">Docker Compose by hand</a></li><li><a href="#upgrading">Upgrading</a></li><li><a href="#https-and-a-domain">HTTPS and a domain</a></li><li><a href="#from-source">From source</a></li><li><a href="#uninstalling">Uninstalling</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

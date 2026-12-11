@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Branches and throwaway databases · Wharf</title>
+<meta name="description" content="Branch a database into an independent copy, give any database a TTL so it deletes itself, and create a database per pull request.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/branching/">
+<meta property="og:title" content="Branches and throwaway databases">
+<meta property="og:description" content="Branch a database into an independent copy, give any database a TTL so it deletes itself, and create a database per pull request.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/branching/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Branches and throwaway databases","description":"Branch a database into an independent copy, give any database a TTL so it deletes itself, and create a database per pull request.","url":"https://wharf.drk1rd.com/docs/branching/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Branches and throwaway databases","item":"https://wharf.drk1rd.com/docs/branching/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/" aria-current="page">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Branches and throwaway databases</span></nav>
+    <article class="prose">
+      <h1>Branches and throwaway databases</h1>
+      
+      <h2 id="branches"><a class="anchor" href="#branches" aria-hidden="true">#</a>Branches</h2>
+<p>A branch is a new, independent database that starts as a copy of another one&#39;s current data. Use it to try a migration, give a teammate or an agent a sandbox, or debug against real data without touching the original.</p>
+<div class="code"><pre><code class="lang-bash">wharf branch orders --name orders-migration
+wharf branch orders --ttl 1d          # deletes itself tomorrow</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Or <strong>Advanced → Backups &amp; branching → Create a branch</strong>, or <code>POST /api/instances/:id/branches</code> with <code>{&quot;name&quot;, &quot;ttlMinutes&quot;}</code>, or the <code>branch_database</code> MCP tool.</p>
+<p>How it works: Wharf provisions a new database of the same engine, version, flavor and TLS setting, takes a logical backup of the source <strong>while the new one boots</strong>, and restores it into the branch. The source keeps serving traffic throughout. Time is roughly the longer of the dump and the boot, plus the restore: seconds for small databases, minutes for large ones. The branch records its parent and links back to it.</p>
+<p>A branch is a full copy, not copy-on-write. It uses its own disk and doesn&#39;t share storage with the source, so deleting either never affects the other.</p>
+<h2 id="throwaway-databases-ttl"><a class="anchor" href="#throwaway-databases-ttl" aria-hidden="true">#</a>Throwaway databases (TTL)</h2>
+<p>Any database can be given a lifetime. When it passes, Wharf deletes the database, its volume and its backups:</p>
+<div class="code"><pre><code class="lang-bash">wharf create postgres --ttl 30m
+wharf ttl scratch 7d          # extend
+wharf ttl scratch forever     # keep it</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>In the UI, pick a <strong>Lifetime</strong> in the create form. The database then shows <strong>deletes itself in 3h</strong>, with a <strong>Keep forever</strong> button. Over the API it&#39;s <code>ttlMinutes</code> on create (5 to 43200), and <code>PATCH /api/instances/:id/ttl</code> with a number or <code>null</code>.</p>
+<p>Expiry runs on the scheduler tick (every minute by default) and is recorded. Prometheus exposes <code>wharf_instance_expires_timestamp_seconds</code>.</p>
+<h2 id="a-database-per-pull-request"><a class="anchor" href="#a-database-per-pull-request" aria-hidden="true">#</a>A database per pull request</h2>
+<p>Branches and TTLs together give every pull request its own database. A GitHub Actions job that branches staging, runs migrations and tests, and lets the branch expire:</p>
+<div class="code"><pre><code class="lang-yaml">jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      WHARF_API_URL: ${{ secrets.WHARF_API_URL }}
+      WHARF_TOKEN: ${{ secrets.WHARF_TOKEN }}   # a personal access token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Branch staging for this PR
+        run: npx -y wharfdb branch staging-db --name pr-${{ github.event.number }} --ttl 1d --env &gt;&gt; $GITHUB_ENV
+      - run: npm ci &amp;&amp; npm run migrate &amp;&amp; npm test   # DATABASE_URL is set</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Your CI runner needs to reach the database&#39;s port. If Wharf binds to <code>127.0.0.1</code>, use a self-hosted runner on the same network, or Tailscale.</p>
+<p>See <a href="/guides/pr-preview-databases/">the guide</a> for cleanup on merge and posting the URL on the pull request.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/mcp/"><span>Previous</span>MCP: databases for AI agents</a><a class="next" href="/docs/backups/"><span>Next</span>Backups and restore</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/branching.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#branches">Branches</a></li><li><a href="#throwaway-databases-ttl">Throwaway databases (TTL)</a></li><li><a href="#a-database-per-pull-request">A database per pull request</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

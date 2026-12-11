@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>The wharf CLI · Wharf</title>
+<meta name="description" content="Create, branch, query and connect to databases from the terminal with the wharf CLI: npx wharfdb, TTLs, read-only queries, tokens and MCP setup.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/cli/">
+<meta property="og:title" content="The wharf CLI">
+<meta property="og:description" content="Create, branch, query and connect to databases from the terminal with the wharf CLI: npx wharfdb, TTLs, read-only queries, tokens and MCP setup.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/cli/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"CLI","description":"Create, branch, query and connect to databases from the terminal with the wharf CLI: npx wharfdb, TTLs, read-only queries, tokens and MCP setup.","url":"https://wharf.drk1rd.com/docs/cli/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"CLI","item":"https://wharf.drk1rd.com/docs/cli/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/" aria-current="page">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>CLI</span></nav>
+    <article class="prose">
+      <h1>CLI</h1>
+      
+      <div class="code"><pre><code class="lang-bash">npm install -g wharfdb     # then: wharf ...
+npx wharfdb ...            # or without installing</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>Point it at your Wharf with <code>WHARF_API_URL</code> (default <code>http://localhost:8080</code>), then sign in:</p>
+<div class="code"><pre><code class="lang-bash">export WHARF_API_URL=https://wharf.example.com   # the web address works; so does http://host:8080
+wharf login            # prompts for email and password; session saved in ~/.wharf (0600)</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p>For scripts and CI, set <code>WHARF_TOKEN</code> to a personal access token (<code>wharf token create</code>) instead. A token always takes precedence over a saved login.</p>
+<p>Every command takes a database <strong>name or id</strong>, and <code>--json</code> gives machine-readable output.</p>
+<h2 id="databases"><a class="anchor" href="#databases" aria-hidden="true">#</a>Databases</h2>
+<div class="code"><pre><code class="lang-bash">wharf create postgres                        # pg, mysql, mongo, redis, ch also work
+wharf create postgres --flavor pgvector      # or postgis, timescaledb
+wharf create redis --ttl 2h                  # deletes itself in 2 hours (30m, 2h, 7d)
+wharf create mysql --name orders --tls
+wharf create postgres --env &gt;&gt; .env          # prints only DATABASE_URL=...
+wharf ls
+wharf url orders                             # the connection URL
+wharf url orders --browse                    # ...and open it in the web UI
+wharf env orders --key ORDERS_DB_URL         # ORDERS_DB_URL=...
+wharf open orders                            # web UI
+wharf stop orders &amp;&amp; wharf start orders      # same port, same URL
+wharf ttl scratch 1d                         # or: wharf ttl scratch forever
+wharf rm scratch                             # asks you to type the name; -y to skip</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="data"><a class="anchor" href="#data" aria-hidden="true">#</a>Data</h2>
+<div class="code"><pre><code class="lang-bash">wharf q orders &quot;select count(*) from orders&quot;                 # read-only, enforced by the database
+wharf q orders &quot;update orders set paid = true&quot; --write
+wharf q cache &quot;HGETALL user:1&quot;
+wharf q events '{&quot;collection&quot;: &quot;events&quot;, &quot;filter&quot;: {&quot;type&quot;: &quot;signup&quot;}, &quot;limit&quot;: 20}'
+wharf insights orders                                         # slowest queries</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="branches-and-backups"><a class="anchor" href="#branches-and-backups" aria-hidden="true">#</a>Branches and backups</h2>
+<div class="code"><pre><code class="lang-bash">wharf branch orders --name orders-migration --ttl 1d
+wharf backup orders
+wharf backups orders</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="tokens-and-agents"><a class="anchor" href="#tokens-and-agents" aria-hidden="true">#</a>Tokens and agents</h2>
+<div class="code"><pre><code class="lang-bash">wharf token create --name ci                # full access
+wharf token create --name analyst --read-only
+wharf token list
+wharf token revoke &lt;id&gt;
+wharf mcp                                   # set up Claude Code with a read-only token</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="accounts"><a class="anchor" href="#accounts" aria-hidden="true">#</a>Accounts</h2>
+<div class="code"><pre><code class="lang-bash">wharf signup      # the first account on a fresh Wharf becomes superadmin
+wharf login
+wharf whoami
+wharf logout</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<p><code>WHARF_EMAIL</code> and <code>WHARF_PASSWORD</code> work for non-interactive login. <code>WHARF_WEB_URL</code> sets where <code>open</code> and <code>--browse</code> go. The default is the API URL with <code>:8080</code> replaced by <code>:5173</code>.</p>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/engines/"><span>Previous</span>Engines</a><a class="next" href="/docs/mcp/"><span>Next</span>MCP: databases for AI agents</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/cli.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#databases">Databases</a></li><li><a href="#data">Data</a></li><li><a href="#branches-and-backups">Branches and backups</a></li><li><a href="#tokens-and-agents">Tokens and agents</a></li><li><a href="#accounts">Accounts</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

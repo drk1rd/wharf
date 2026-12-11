@@ -1,0 +1,12 @@
+{
+  "name": "wharf-sitegen",
+  "private": true,
+  "type": "module",
+  "description": "Writes wharf.drk1rd.com's docs, guides, comparisons, sitemap and llms.txt into landing/.",
+  "scripts": {
+    "build": "node sitegen.mjs"
+  },
+  "dependencies": {
+    "marked": "^18.0.0"
+  }
+}

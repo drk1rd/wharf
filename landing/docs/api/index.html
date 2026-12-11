@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>HTTP API reference · Wharf</title>
+<meta name="description" content="Wharf's HTTP API: databases, data browsing and queries, the auto-generated table REST API, backups, tokens, MCP and metrics.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/api/">
+<meta property="og:title" content="HTTP API reference">
+<meta property="og:description" content="Wharf's HTTP API: databases, data browsing and queries, the auto-generated table REST API, backups, tokens, MCP and metrics.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/api/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"API","description":"Wharf's HTTP API: databases, data browsing and queries, the auto-generated table REST API, backups, tokens, MCP and metrics.","url":"https://wharf.drk1rd.com/docs/api/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"API","item":"https://wharf.drk1rd.com/docs/api/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/" aria-current="page">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>API</span></nav>
+    <article class="prose">
+      <h1>API</h1>
+      
+      <p>Everything the UI and CLI do goes through this HTTP API. Base URL: <code>https://&lt;your-wharf&gt;/api</code> through the web container, or <code>http://&lt;host&gt;:8080/api</code> directly. Send a token as <code>Authorization: Bearer &lt;token&gt;</code> (or <code>x-wharf-token</code>). Bodies are JSON. Errors are <code>{&quot;error&quot;: &quot;...&quot;}</code> with a 4xx or 5xx status.</p>
+<div class="code"><pre><code class="lang-bash">export WHARF=https://wharf.example.com/api TOKEN=wpat_...
+curl -H &quot;Authorization: Bearer $TOKEN&quot; $WHARF/instances</code></pre><button class="copy" type="button" aria-label="Copy">Copy</button></div>
+<h2 id="databases"><a class="anchor" href="#databases" aria-hidden="true">#</a>Databases</h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Body / query</th><th></th></tr></thead><tbody><tr><td><code>GET /engines</code></td><td></td><td>engines, versions, flavors, TLS support</td></tr><tr><td><code>GET /instances</code></td><td></td><td>databases you can see</td></tr><tr><td><code>POST /instances</code></td><td><code>engine</code>, <code>name?</code>, <code>version?</code>, <code>flavor?</code>, <code>tls?</code>, <code>ttlMinutes?</code></td><td>returns at once with <code>status: &quot;creating&quot;</code>; poll until <code>running</code></td></tr><tr><td><code>GET /instances/:id</code></td><td></td><td>includes <code>connection.connectionString</code></td></tr><tr><td><code>DELETE /instances/:id</code></td><td></td><td>deletes container, volume and backups</td></tr><tr><td><code>POST /instances/:id/stop</code></td><td></td><td>keeps data and port</td></tr><tr><td><code>POST /instances/:id/start</code></td><td></td><td>waits until queryable</td></tr><tr><td><code>PATCH /instances/:id/resize</code></td><td><code>cpu</code> (string, cores), <code>memoryMb</code></td><td>live, no restart</td></tr><tr><td><code>PATCH /instances/:id/ttl</code></td><td><code>ttlMinutes</code> or <code>null</code></td><td></td></tr><tr><td><code>POST /instances/:id/branches</code></td><td><code>name?</code>, <code>ttlMinutes?</code></td><td>returns when the branch holds the data</td></tr><tr><td><code>GET /instances/:id/metrics</code></td><td></td><td>CPU, memory, network, block I/O</td></tr><tr><td><code>GET /instances/:id/logs</code></td><td><code>tail</code></td><td>text</td></tr><tr><td><code>GET /instances/:id/insights</code></td><td></td><td>slowest queries</td></tr><tr><td><code>GET /instances/:id/audit-log</code></td><td></td><td></td></tr></tbody></table></div>
+<h2 id="data"><a class="anchor" href="#data" aria-hidden="true">#</a>Data</h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Body / query</th><th></th></tr></thead><tbody><tr><td><code>GET /instances/:id/browse/objects</code></td><td></td><td>tables or collections, with approximate row counts</td></tr><tr><td><code>GET /instances/:id/browse/objects/:name/rows</code></td><td><code>limit</code>, <code>offset</code>, <code>schema?</code>, <code>filters?</code></td><td><code>filters</code> is JSON: <code>[{&quot;column&quot;,&quot;op&quot;,&quot;value&quot;}]</code>, op <code>= != &gt; &lt; &gt;= &lt;= contains</code></td></tr><tr><td><code>POST /instances/:id/browse/query</code></td><td><code>query</code>, <code>readOnly?</code></td><td>read-only credentials always get the engine-enforced read-only path</td></tr><tr><td><code>POST /instances/:id/browse/import</code></td><td><code>format</code> (<code>csv</code> or <code>json</code>), <code>target</code>, <code>data</code></td><td></td></tr><tr><td><code>POST /instances/:id/ask</code></td><td><code>question</code>, <code>model?</code></td><td>needs <code>OPENROUTER_API_KEY</code>; always read-only</td></tr></tbody></table></div>
+<h3 id="table-rest-api-postgres-mysql-clickhouse"><a class="anchor" href="#table-rest-api-postgres-mysql-clickhouse" aria-hidden="true">#</a>Table REST API (Postgres, MySQL, ClickHouse)</h3>
+<p>Every table gets CRUD endpoints with no code. The table name is checked against the database&#39;s real tables.</p>
+<div class="table"><table><thead><tr><th>Method and path</th><th></th></tr></thead><tbody><tr><td><code>GET /instances/:id/api/:table?limit=&amp;offset=</code></td><td>list rows</td></tr><tr><td><code>GET /instances/:id/api/:table/:rowId?idColumn=id</code></td><td>one row</td></tr><tr><td><code>POST /instances/:id/api/:table</code></td><td>insert (body is the row)</td></tr><tr><td><code>PATCH /instances/:id/api/:table/:rowId?idColumn=id</code></td><td>update (Postgres, MySQL)</td></tr><tr><td><code>DELETE /instances/:id/api/:table/:rowId?idColumn=id</code></td><td>delete (Postgres, MySQL)</td></tr></tbody></table></div>
+<p>ClickHouse supports reads and inserts only. Its updates and deletes are asynchronous mutations, and returning before they apply would misstate what happened.</p>
+<h2 id="backups"><a class="anchor" href="#backups" aria-hidden="true">#</a>Backups</h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Body</th><th></th></tr></thead><tbody><tr><td><code>GET /instances/:id/backups</code></td><td></td><td><code>id</code>, <code>size_bytes</code>, <code>created_at</code>, <code>offsite</code></td></tr><tr><td><code>POST /instances/:id/backups</code></td><td></td><td>back up now</td></tr><tr><td><code>GET /instances/:id/backups/:backupId/download</code></td><td></td><td>the dump file</td></tr><tr><td><code>POST /instances/:id/restore</code></td><td><code>backupId</code></td><td></td></tr><tr><td><code>PATCH /instances/:id/backup-schedule</code></td><td><code>intervalHours</code> (or <code>null</code>), <code>retentionCount</code></td><td></td></tr></tbody></table></div>
+<h2 id="tokens"><a class="anchor" href="#tokens" aria-hidden="true">#</a>Tokens</h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Body</th><th></th></tr></thead><tbody><tr><td><code>GET /auth/tokens</code></td><td></td><td>your personal tokens</td></tr><tr><td><code>POST /auth/tokens</code></td><td><code>name?</code>, <code>readOnly?</code></td><td>the token is in the response, once</td></tr><tr><td><code>DELETE /auth/tokens/:id</code></td><td></td><td></td></tr><tr><td><code>GET /instances/:id/tokens</code></td><td></td><td>instance tokens</td></tr><tr><td><code>POST /instances/:id/tokens</code></td><td><code>scope</code> (<code>read</code> or <code>write</code>), <code>name?</code></td><td></td></tr><tr><td><code>DELETE /instances/:id/tokens/:tokenId</code></td><td></td><td></td></tr></tbody></table></div>
+<h2 id="accounts-and-deployment"><a class="anchor" href="#accounts-and-deployment" aria-hidden="true">#</a>Accounts and deployment</h2>
+<p><code>POST /auth/signup</code>, <code>POST /auth/login</code>, <code>POST /auth/logout</code>, <code>GET/PATCH /auth/me</code>. Superadmin only: <code>GET /users</code>, <code>PATCH /users/:id</code> (<code>isSuperadmin</code>), <code>DELETE /users/:id</code>, <code>GET/PATCH /deployment-settings</code>. Public: <code>GET /config</code>, <code>GET /tls/ca-certificate</code>.</p>
+<h2 id="outside-api"><a class="anchor" href="#outside-api" aria-hidden="true">#</a>Outside /api</h2>
+<div class="table"><table><thead><tr><th>Path</th><th></th></tr></thead><tbody><tr><td><code>POST /mcp</code></td><td>the <a href="/docs/mcp/">MCP server</a></td></tr><tr><td><code>GET /metrics</code></td><td>Prometheus; <code>WHARF_METRICS_TOKEN</code> or a superadmin</td></tr><tr><td><code>GET /healthz</code></td><td><code>{&quot;ok&quot;: true}</code></td></tr></tbody></table></div>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/backups/"><span>Previous</span>Backups and restore</a><a class="next" href="/docs/security/"><span>Next</span>Security</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/api.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#databases">Databases</a></li><li><a href="#data">Data</a></li><li><a href="#backups">Backups</a></li><li><a href="#tokens">Tokens</a></li><li><a href="#accounts-and-deployment">Accounts and deployment</a></li><li><a href="#outside-api">Outside /api</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

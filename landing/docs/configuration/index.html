@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Wharf configuration reference</title>
+<meta name="description" content="Every Wharf environment variable and its default: network and ports, capacity limits, offsite backups, MCP, metrics and alerts.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/configuration/">
+<meta property="og:title" content="Wharf configuration reference">
+<meta property="og:description" content="Every Wharf environment variable and its default: network and ports, capacity limits, offsite backups, MCP, metrics and alerts.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/configuration/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Configuration","description":"Every Wharf environment variable and its default: network and ports, capacity limits, offsite backups, MCP, metrics and alerts.","url":"https://wharf.drk1rd.com/docs/configuration/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Configuration","item":"https://wharf.drk1rd.com/docs/configuration/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/" aria-current="page">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Configuration</span></nav>
+    <article class="prose">
+      <h1>Configuration</h1>
+      
+      <p>Wharf is configured with environment variables on the control-plane container. In the Compose deployment, put them in the <code>.env</code> file next to <code>docker-compose.yml</code>. Every variable is optional.</p>
+<p>The public host and the default TLS setting can also be changed at runtime from <strong>Settings → Deployment</strong>. An environment variable, when set, always wins.</p>
+<h2 id="access"><a class="anchor" href="#access" aria-hidden="true">#</a>Access</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_TOKEN</code></td><td>unset</td><td>An admin credential for automation, sent as <code>x-wharf-token</code> or <code>Authorization: Bearer</code>. Sees and manages everything. The installer generates one.</td></tr><tr><td><code>WHARF_COOKIE_SECURE</code></td><td><code>false</code></td><td>Set <code>true</code> once the UI is served over HTTPS.</td></tr></tbody></table></div>
+<p>People sign in with accounts. The first account becomes superadmin. Scripts and AI agents use <a href="/docs/security/#tokens">personal access tokens</a>.</p>
+<h2 id="network"><a class="anchor" href="#network" aria-hidden="true">#</a>Network</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_PUBLIC_HOST</code></td><td><code>localhost</code></td><td>Host put in connection URLs. Also settable in Settings.</td></tr><tr><td><code>WHARF_BIND_ADDRESS</code></td><td><code>0.0.0.0</code></td><td>Where database ports are published. <code>127.0.0.1</code> keeps them on this machine only.</td></tr><tr><td><code>WHARF_PORT_RANGE</code></td><td><code>20000-29999</code></td><td>Host ports allocated to databases. Each database keeps one port for its lifetime.</td></tr><tr><td><code>WHARF_DOCKER_NETWORK</code></td><td>unset (<code>wharf</code> in Compose)</td><td>Docker network shared by the control plane and databases. When set, Wharf talks to databases by container name.</td></tr><tr><td><code>WHARF_PROBE_HOST</code></td><td>the public host</td><td>How the control plane reaches a database&#39;s published port when no shared network is set.</td></tr><tr><td><code>PORT</code></td><td><code>8080</code></td><td>Control-plane listen port.</td></tr></tbody></table></div>
+<h2 id="capacity"><a class="anchor" href="#capacity" aria-hidden="true">#</a>Capacity</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_MAX_INSTANCES</code></td><td><code>0</code> (no cap)</td><td>Total databases this Wharf will create.</td></tr><tr><td><code>WHARF_MAX_TOTAL_CPU</code></td><td><code>0</code></td><td>Combined CPU cores reserved across all databases, checked on create and on resize.</td></tr><tr><td><code>WHARF_MAX_TOTAL_MEMORY_MB</code></td><td><code>0</code></td><td>Combined memory reserved across all databases.</td></tr></tbody></table></div>
+<h2 id="backups"><a class="anchor" href="#backups" aria-hidden="true">#</a>Backups</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_DATA_DIR</code></td><td><code>/data</code> in the image</td><td>SQLite metadata and local backup files.</td></tr><tr><td><code>WHARF_BACKUP_S3_BUCKET</code></td><td>unset</td><td>Turns on offsite backups, together with the two keys below.</td></tr><tr><td><code>WHARF_BACKUP_S3_ACCESS_KEY_ID</code></td><td>unset</td><td></td></tr><tr><td><code>WHARF_BACKUP_S3_SECRET_ACCESS_KEY</code></td><td>unset</td><td></td></tr><tr><td><code>WHARF_BACKUP_S3_ENDPOINT</code></td><td>AWS for the region</td><td>e.g. <code>https://&lt;account&gt;.r2.cloudflarestorage.com</code></td></tr><tr><td><code>WHARF_BACKUP_S3_REGION</code></td><td><code>us-east-1</code></td><td><code>auto</code> for Cloudflare R2.</td></tr><tr><td><code>WHARF_BACKUP_S3_PREFIX</code></td><td><code>wharf/</code></td><td>Key prefix inside the bucket.</td></tr><tr><td><code>WHARF_BACKUP_S3_FORCE_PATH_STYLE</code></td><td><code>false</code></td><td><code>true</code> for MinIO, RustFS and most self-hosted stores.</td></tr><tr><td><code>WHARF_BACKUP_KEEP_LOCAL</code></td><td><code>true</code></td><td><code>false</code> keeps backups only in the bucket.</td></tr></tbody></table></div>
+<p>See <a href="/docs/backups/">Backups</a>.</p>
+<h2 id="ai"><a class="anchor" href="#ai" aria-hidden="true">#</a>AI</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_MCP_ALLOW_WRITES</code></td><td><code>true</code></td><td><code>false</code> refuses <code>run_query</code> with <code>allow_writes</code> over MCP, even for full-access tokens.</td></tr><tr><td><code>OPENROUTER_API_KEY</code></td><td>unset</td><td>Turns on <strong>Ask your data</strong> in the UI. Each user picks a model.</td></tr></tbody></table></div>
+<h2 id="monitoring-and-alerts"><a class="anchor" href="#monitoring-and-alerts" aria-hidden="true">#</a>Monitoring and alerts</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_METRICS_TOKEN</code></td><td>unset</td><td>Bearer token Prometheus sends to <code>GET /metrics</code>. Superadmins can always read it.</td></tr><tr><td><code>WHARF_ALERT_WEBHOOK_URL</code></td><td>unset</td><td>JSON POST on resource or slow-query alerts.</td></tr><tr><td><code>WHARF_ALERT_CPU_THRESHOLD_PERCENT</code></td><td><code>90</code></td><td></td></tr><tr><td><code>WHARF_ALERT_MEMORY_THRESHOLD_PERCENT</code></td><td><code>90</code></td><td></td></tr><tr><td><code>WHARF_ALERT_SLOW_QUERY_MS</code></td><td><code>5000</code></td><td></td></tr><tr><td><code>WHARF_ALERT_COOLDOWN_MINUTES</code></td><td><code>30</code></td><td>Per database, per alert type.</td></tr></tbody></table></div>
+<h2 id="other"><a class="anchor" href="#other" aria-hidden="true">#</a>Other</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>WHARF_SEED_SAMPLE_DATA</code></td><td><code>true</code></td><td>A few sample rows in each new database, so the browser isn&#39;t empty.</td></tr><tr><td><code>WHARF_SCHEDULER_INTERVAL_MS</code></td><td><code>60000</code></td><td>How often backups, TTL expiry, alerts and reconciliation run.</td></tr><tr><td><code>DOCKER_SOCKET</code></td><td><code>/var/run/docker.sock</code></td><td></td></tr></tbody></table></div>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/install/"><span>Previous</span>Install Wharf</a><a class="next" href="/docs/engines/"><span>Next</span>Engines</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/configuration.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#access">Access</a></li><li><a href="#network">Network</a></li><li><a href="#capacity">Capacity</a></li><li><a href="#backups">Backups</a></li><li><a href="#ai">AI</a></li><li><a href="#monitoring-and-alerts">Monitoring and alerts</a></li><li><a href="#other">Other</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

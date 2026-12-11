@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f17">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Roadmap · Wharf</title>
+<meta name="description" content="What's next for Wharf: point-in-time recovery, copy-on-write branches, SSO, pooling, more engines.">
+<link rel="canonical" href="https://wharf.drk1rd.com/docs/roadmap/">
+<meta property="og:title" content="Roadmap">
+<meta property="og:description" content="What's next for Wharf: point-in-time recovery, copy-on-write branches, SSO, pooling, more engines.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wharf.drk1rd.com/docs/roadmap/">
+<meta property="og:image" content="https://wharf.drk1rd.com/assets/og.png">
+<meta property="og:site_name" content="Wharf">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"TechArticle","headline":"Roadmap","description":"What's next for Wharf: point-in-time recovery, copy-on-write branches, SSO, pooling, more engines.","url":"https://wharf.drk1rd.com/docs/roadmap/","dateModified":"2026-12-11","author":{"@type":"Organization","name":"Wharf","url":"https://wharf.drk1rd.com"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Wharf","item":"https://wharf.drk1rd.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://wharf.drk1rd.com/docs/install/"},{"@type":"ListItem","position":3,"name":"Roadmap","item":"https://wharf.drk1rd.com/docs/roadmap/"}]}]</script>
+</head>
+<body class="doc">
+<header class="top">
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/#agents">Agents</a><a href="/compare/">Compare</a><a href="/docs/install/" aria-current="page">Docs</a><a href="/guides/">Guides</a><a href="https://github.com/drk1rd/wharf">GitHub</a></nav>
+  <a class="ver" href="https://github.com/drk1rd/wharf/releases">v0.2.0</a>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+</header>
+<div class="docwrap">
+  <aside class="side" aria-label="Docs"><p>Get started</p><ul><li><a href="/docs/install/">Install Wharf</a></li><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/engines/">Engines</a></li></ul><p>Use it</p><ul><li><a href="/docs/cli/">CLI</a></li><li><a href="/docs/mcp/">MCP: databases for AI agents</a></li><li><a href="/docs/branching/">Branches and throwaway databases</a></li><li><a href="/docs/backups/">Backups and restore</a></li><li><a href="/docs/api/">API</a></li></ul><p>Run it</p><ul><li><a href="/docs/security/">Security</a></li><li><a href="/docs/operations/">Operations</a></li><li><a href="/docs/roadmap/" aria-current="page">Roadmap</a></li></ul></aside>
+  <main>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Wharf</a> / <a href="/docs/install/">Docs</a> / <span>Roadmap</span></nav>
+    <article class="prose">
+      <h1>Roadmap</h1>
+      
+      <p>What&#39;s next, roughly in order. Open an issue or a discussion to argue for something.</p>
+<h2 id="next"><a class="anchor" href="#next" aria-hidden="true">#</a>Next</h2>
+<ul>
+<li><strong>Point-in-time recovery for Postgres</strong>: continuous WAL archiving to the offsite bucket and restore to any second.</li>
+<li><strong>Copy-on-write branches</strong>: on ZFS or btrfs hosts, branch by snapshotting the volume instead of dump and restore, so large databases branch in seconds.</li>
+<li><strong>Single sign-on</strong>: OpenID Connect sign-in with viewer, operator and admin roles.</li>
+<li><strong>Connection pooling</strong>: an optional PgBouncer in front of Postgres.</li>
+<li><strong>TLS for Redis and ClickHouse</strong>.</li>
+</ul>
+<h2 id="later"><a class="anchor" href="#later" aria-hidden="true">#</a>Later</h2>
+<ul>
+<li><strong>More engines</strong>: Valkey, MariaDB, Elasticsearch or OpenSearch, Qdrant, Neo4j.</li>
+<li><strong>Adopt existing containers</strong>: bring databases started by Compose, Coolify or Dokploy under Wharf&#39;s browser and backups without moving them.</li>
+<li><strong>Saved queries and charts</strong> from the query editor.</li>
+<li><strong>Read replicas</strong> for Postgres and MySQL.</li>
+<li><strong>Multiple hosts</strong>: one control plane placing databases across several Docker hosts.</li>
+</ul>
+<h2 id="shipped-in-02"><a class="anchor" href="#shipped-in-02" aria-hidden="true">#</a>Shipped in 0.2</h2>
+<ul>
+<li>MCP server for AI agents, read-only by default</li>
+<li>Personal access tokens, with read-only tokens enforced by each engine</li>
+<li>Offsite backups to S3, R2, B2 and MinIO; backup download</li>
+<li>Throwaway databases with a TTL; TTL on branches</li>
+<li>Postgres 17 with pgvector, PostGIS and TimescaleDB flavors</li>
+<li>Query insights for Postgres, MySQL, ClickHouse and Redis</li>
+<li>Prometheus metrics</li>
+<li>Fixed ports that survive restarts; stop and start; private Docker network; bind address</li>
+<li>CLI 0.2 on npm (<code>wharfdb</code>) and a one-line installer</li>
+<li>arm64 images</li>
+</ul>
+
+      
+    </article>
+    <nav class="pager" aria-label="Pages"><a href="/docs/operations/"><span>Previous</span>Operations</a></nav>
+    <p class="edit"><a href="https://github.com/drk1rd/wharf/edit/main/docs/roadmap.md">Edit this page on GitHub</a></p>
+  </main>
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#next">Next</a></li><li><a href="#later">Later</a></li><li><a href="#shipped-in-02">Shipped in 0.2</a></li></ul></nav>
+</div>
+<footer class="foot">
+  <div><a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#mark"/></svg>Wharf</a><p>Open source under Apache-2.0. Nothing held back for a paid tier.</p></div>
+  <nav aria-label="Footer"><a href="/docs/install/">Docs</a><a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="https://github.com/drk1rd/wharf">GitHub</a><a href="https://github.com/drk1rd/wharf/releases">Releases</a><a href="https://github.com/drk1rd/wharf/issues">Issues</a><a href="https://github.com/drk1rd/wharf/blob/main/SECURITY.md">Security</a><a href="/llms.txt">llms.txt</a></nav>
+</footer>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>
