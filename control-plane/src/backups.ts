@@ -7,6 +7,30 @@ import type { InstanceSecrets } from "./manifests/types.js";
 import { execCapture, execWithStdin } from "./docker.js";
 import { internalConnectionString } from "./instances.js";
 import { getBrowserAdapter } from "./browser/registry.js";
+import { backupObjectKey, deleteObject, getObject, offsiteEnabled, putObject } from "./s3.js";
+
+/** Keep the local copy of a backup after it's uploaded offsite (default true). */
+const KEEP_LOCAL = process.env.WHARF_BACKUP_KEEP_LOCAL !== "false";
+
+/** Reads a backup's bytes — the local file when it's there, else the offsite copy. */
+async function readBackupData(backup: BackupRow): Promise<Buffer> {
+  try {
+    return await fs.readFile(backup.file_path);
+  } catch (err) {
+    if (backup.remote_key) return getObject(backup.remote_key);
+    throw err;
+  }
+}
+
+async function removeBackupFiles(backup: BackupRow): Promise<void> {
+  await fs.rm(backup.file_path, { force: true });
+  if (backup.remote_key) {
+    await deleteObject(backup.remote_key).catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error(`[wharf] failed to delete offsite backup ${backup.remote_key}:`, err instanceof Error ? err.message : err);
+    });
+  }
+}
 
 const dataDir = process.env.WHARF_DATA_DIR ?? path.join(process.cwd(), "data");
 const backupsDir = path.join(dataDir, "backups");
@@ -65,7 +89,34 @@ export async function createBackup(row: InstanceRow): Promise<BackupRow> {
     created_at: new Date().toISOString(),
   };
   backupsRepo.insert(backupRow);
+
+  if (offsiteEnabled()) {
+    // Offsite upload failing doesn't fail the backup — the local copy is
+    // still good — but the row stays without a remote_key, which the UI and
+    // /metrics both surface as "local only".
+    const key = backupObjectKey(row.id, id, fileExt);
+    try {
+      await putObject(key, dump);
+      backupsRepo.update(id, { remote_key: key });
+      backupRow.remote_key = key;
+      if (!KEEP_LOCAL) await fs.rm(filePath, { force: true });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`[wharf] offsite upload failed for backup ${id}:`, err instanceof Error ? err.message : err);
+    }
+  }
   return backupRow;
+}
+
+/** Streams a backup's bytes for download (local file or offsite copy). */
+export async function readBackup(instanceId: string, backupId: string): Promise<{ data: Buffer; filename: string }> {
+  const backup = backupsRepo.get(backupId);
+  if (!backup || backup.instance_id !== instanceId) {
+    const err = new Error("backup not found for this instance");
+    (err as Error & { status?: number }).status = 404;
+    throw err;
+  }
+  return { data: await readBackupData(backup), filename: path.basename(backup.file_path) };
 }
 
 export function listBackups(instanceId: string): BackupRow[] {
@@ -80,7 +131,7 @@ export function listBackups(instanceId: string): BackupRow[] {
  */
 export async function deleteBackupsForInstance(instanceId: string): Promise<void> {
   const backups = backupsRepo.listForInstance(instanceId);
-  await Promise.all(backups.map((b) => fs.rm(b.file_path, { force: true })));
+  await Promise.all(backups.map(removeBackupFiles));
   backupsRepo.removeForInstance(instanceId);
   backupSchedulesRepo.remove(instanceId);
 }
@@ -126,7 +177,7 @@ export async function pruneBackups(instanceId: string, retentionCount: number): 
   const backups = backupsRepo.listForInstance(instanceId); // newest first
   const toRemove = backups.slice(retentionCount);
   for (const backup of toRemove) {
-    await fs.rm(backup.file_path, { force: true });
+    await removeBackupFiles(backup);
     backupsRepo.remove(backup.id);
   }
 }
@@ -176,7 +227,7 @@ async function applyRestore(row: InstanceRow, data: Buffer): Promise<void> {
 export async function restoreBackup(row: InstanceRow, backupId: string): Promise<void> {
   const backup = backupsRepo.get(backupId);
   if (!backup || backup.instance_id !== row.id) throw new Error("backup not found for this instance");
-  const data = await fs.readFile(backup.file_path);
+  const data = await readBackupData(backup);
   await applyRestore(row, data);
 }
 
@@ -189,6 +240,6 @@ export async function restoreBackup(row: InstanceRow, backupId: string): Promise
  * instance it's restoring into.
  */
 export async function restoreBackupInto(row: InstanceRow, backup: BackupRow): Promise<void> {
-  const data = await fs.readFile(backup.file_path);
+  const data = await readBackupData(backup);
   await applyRestore(row, data);
 }

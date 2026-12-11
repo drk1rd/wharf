@@ -11,6 +11,7 @@ import { settingsRouter } from "./routes/settings.js";
 import { askEnabled } from "./ask.js";
 import { mcpRouter } from "./mcp.js";
 import { WHARF_VERSION } from "./version.js";
+import { offsiteEnabled } from "./s3.js";
 
 export function buildApp(): express.Express {
   const app = express();
@@ -34,7 +35,7 @@ export function buildApp(): express.Express {
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
 
   app.get("/api/config", (_req, res) => {
-    res.json({ askEnabled: askEnabled(), needsSetup: needsSetup(), version: WHARF_VERSION });
+    res.json({ askEnabled: askEnabled(), needsSetup: needsSetup(), version: WHARF_VERSION, offsiteBackups: offsiteEnabled() });
   });
 
   // MCP over Streamable HTTP — served at /mcp on the API port and at

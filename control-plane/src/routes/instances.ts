@@ -15,7 +15,7 @@ import {
 } from "../instances.js";
 import { caCertificatePem } from "../tls.js";
 import { getContainerLogs, getContainerStats } from "../docker.js";
-import { backupSupported, createBackup, getBackupSchedule, listBackups, restoreBackup, setBackupSchedule } from "../backups.js";
+import { backupSupported, createBackup, getBackupSchedule, listBackups, readBackup, restoreBackup, setBackupSchedule } from "../backups.js";
 import { listApiTokens, mintApiToken, ownerIdFor, requireWriteAccess, revokeApiToken } from "../auth.js";
 import { listAuditLog, recordAudit } from "../audit.js";
 import { getQueryInsights } from "../insights.js";
@@ -53,6 +53,11 @@ export function publicInstance(row: ReturnType<typeof instancesRepo.get>) {
     backupSupported: backupSupported(row.engine),
     backupSchedule: toPublicSchedule(getBackupSchedule(row.id)),
   };
+}
+
+/** Never exposes the server-side file path — only what a client needs. */
+function publicBackup(b: { id: string; instance_id: string; size_bytes: number; created_at: string; remote_key?: string | null }) {
+  return { id: b.id, instance_id: b.instance_id, size_bytes: b.size_bytes, created_at: b.created_at, offsite: Boolean(b.remote_key) };
 }
 
 function toPublicSchedule(schedule: ReturnType<typeof getBackupSchedule>) {
@@ -269,7 +274,7 @@ instancesRouter.post("/instances/:id/backups", async (req, res) => {
     const row = requireRunningInstance(req.params.id, req.auth!);
     const backup = await createBackup(row);
     recordAudit(req.params.id, req.auth!, "backup.create", `${backup.size_bytes} bytes`);
-    res.status(201).json(backup);
+    res.status(201).json(publicBackup(backup));
   } catch (err) {
     respondError(res, err);
   }
@@ -278,7 +283,21 @@ instancesRouter.post("/instances/:id/backups", async (req, res) => {
 instancesRouter.get("/instances/:id/backups", (req, res) => {
   try {
     requireOwnedInstance(req.params.id, req.auth!);
-    res.json(listBackups(req.params.id));
+    res.json(listBackups(req.params.id).map(publicBackup));
+  } catch (err) {
+    respondError(res, err);
+  }
+});
+
+instancesRouter.get("/instances/:id/backups/:backupId/download", async (req, res) => {
+  try {
+    requireWriteAccess(req.auth!); // a backup is the whole dataset, credentials-level sensitive
+    requireOwnedInstance(req.params.id, req.auth!);
+    const { data, filename } = await readBackup(req.params.id, req.params.backupId);
+    recordAudit(req.params.id, req.auth!, "backup.download", req.params.backupId);
+    res.setHeader("content-type", "application/octet-stream");
+    res.setHeader("content-disposition", `attachment; filename="${filename}"`);
+    res.send(data);
   } catch (err) {
     respondError(res, err);
   }

@@ -8,14 +8,11 @@ function genPassword(): string {
 export const clickhouseManifest: ServiceManifest = {
   id: "clickhouse",
   displayName: "ClickHouse",
-  // "latest" rather than a pinned numbered tag like the other four manifests
-  // use — this was added without live Docker Hub access (this environment's
-  // network policy blocks it all session, same reason noted throughout
-  // PLAN.md), so a specific version tag couldn't be verified to actually
-  // exist. Worth pinning to a real numbered tag once someone can confirm one
-  // against the real registry.
-  versions: ["latest"],
-  defaultVersion: "latest",
+  // Pinned to real LTS release lines (verified against Docker Hub), not
+  // "latest" — a database platform shouldn't change engine versions under
+  // anyone just because upstream cut a release.
+  versions: ["26.3", "25.8"],
+  defaultVersion: "26.3",
   image: (version) => `clickhouse/clickhouse-server:${version}`,
   // HTTP interface only (8123) — simplest correct way to talk to ClickHouse
   // (POST a SQL query, get FORMAT JSON back) without adding a native-protocol

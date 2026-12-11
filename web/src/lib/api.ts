@@ -100,8 +100,8 @@ export interface BrowseFilter {
 export interface Backup {
   id: string;
   instance_id: string;
-  file_path: string;
   size_bytes: number;
+  offsite: boolean;
   created_at: string;
 }
 

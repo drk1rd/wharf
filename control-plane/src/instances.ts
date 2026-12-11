@@ -252,7 +252,7 @@ async function provision(
 
     const suffix = tlsEnabled && manifest.tls ? manifest.tls.internalConnectionSuffix() : "";
     const connectionString = manifest.connectionString(secrets, ep.host, ep.port) + suffix;
-    await waitForAdapterReady(manifest.browserAdapter, connectionString, 60_000);
+    await waitForAdapterReady(manifest.browserAdapter, connectionString, 120_000);
 
     for (const statement of flavor?.initStatements ?? []) {
       await getBrowserAdapter(manifest.browserAdapter).runQuery(connectionString, statement);
