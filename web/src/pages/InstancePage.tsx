@@ -13,14 +13,15 @@ import {
   type QueryInsights,
   type QueryResult,
 } from "../lib/api";
-import { formatBytes, formatPercent, formatRelative } from "../lib/format";
+import { engineLabel, formatBytes, formatPercent, formatRelative } from "../lib/format";
 import { downloadResultAsCsv, downloadResultAsJson } from "../lib/export";
 import { loadQueryHistory, pushQueryHistory } from "../lib/queryHistory";
 import { useToast } from "../components/Toast";
 import { useConfirm } from "../components/ConfirmDialog";
 import { useAuth } from "../components/AuthProvider";
 
-type Tab = "simple" | "data" | "advanced";
+type Tab = "overview" | "data" | "monitoring" | "insights" | "backups" | "access" | "activity" | "logs";
+type Section = Exclude<Tab, "overview" | "data">;
 
 /** Reused for both the top-level Simple/Advanced switch and Advanced's own internal sections — one real underline tab bar instead of a bordered-button row. */
 function TabBar<T extends string>({
@@ -196,7 +197,14 @@ export default function InstancePage() {
   const toast = useToast();
   const confirmDialog = useConfirm();
   const [instance, setInstance] = useState<Instance | null>(null);
-  const [tab, setTab] = useState<Tab>("simple");
+  const [tab, setTab] = useState<Tab>(() => {
+    const fromHash = window.location.hash.slice(1) as Tab;
+    return ["overview", "data", "monitoring", "insights", "backups", "access", "activity", "logs"].includes(fromHash) ? fromHash : "overview";
+  });
+  const changeTab = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, "", `#${t}`);
+  };
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -256,37 +264,35 @@ export default function InstancePage() {
     return <div className="skeleton" style={{ height: 200, borderRadius: "var(--radius)" }} />;
   }
 
+  const conn = instance.connection;
+  const created = new Date(instance.createdAt);
+
   return (
     <div>
-      <Link to="/" className="back-link">
-        ← All instances
-      </Link>
-      <div className="instance-header">
-        <div>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link to="/">Databases</Link>
+        <span aria-hidden="true">/</span>
+        <span>{instance.name}</span>
+      </nav>
+      <div className="page-head">
+        <div className="page-title">
           <h1>{instance.name}</h1>
-          <span className="sub">
-            {instance.engine} {instance.version} · <span className={`status status-${instance.status}`}>{instance.status}</span>
-            {instance.tlsEnabled && (
-              <span className="tls-badge">
-                <LockIcon /> TLS
-              </span>
-            )}
-            {instance.flavor && instance.flavor !== "standard" && <span className="pill">{instance.flavor}</span>}
-            {instance.parentId && (
-              <Link to={`/instances/${instance.parentId}`} className="pill pill-muted" title="Open the database this was branched from">
-                branch of parent
-              </Link>
-            )}
-            {instance.expiresAt && (
-              <span className="pill pill-warn" title={new Date(instance.expiresAt).toLocaleString()}>
-                deletes itself {formatRelative(instance.expiresAt)}
-              </span>
-            )}
-          </span>
+          <span className={`status status-${instance.status}`}>{instance.status}</span>
+          {instance.flavor && instance.flavor !== "standard" && <span className="pill">{instance.flavor}</span>}
+          {instance.parentId && (
+            <Link to={`/instances/${instance.parentId}`} className="pill pill-muted" title="Open the database this was branched from">
+              branch
+            </Link>
+          )}
+          {instance.expiresAt && (
+            <span className="pill pill-warn" title={new Date(instance.expiresAt).toLocaleString()}>
+              expires {formatRelative(instance.expiresAt)}
+            </span>
+          )}
         </div>
         <div className="header-actions">
           {instance.expiresAt && (
-            <button className="ghost" onClick={handleKeep} title="Remove the expiry and keep this database">
+            <button onClick={handleKeep} title="Remove the expiry and keep this database">
               Keep forever
             </button>
           )}
@@ -302,34 +308,72 @@ export default function InstancePage() {
         </div>
       </div>
 
+      <dl className="meta-strip">
+        <div>
+          <dt>Engine</dt>
+          <dd>
+            {engineLabel(instance.engine)} {instance.version}
+          </dd>
+        </div>
+        <div>
+          <dt>Endpoint</dt>
+          <dd className="mono">{conn ? `${conn.host}:${conn.port}` : "—"}</dd>
+        </div>
+        <div>
+          <dt>Resources</dt>
+          <dd>
+            {instance.resources.cpu} vCPU · {instance.resources.memoryMb >= 1024 ? `${instance.resources.memoryMb / 1024} GB` : `${instance.resources.memoryMb} MB`}
+          </dd>
+        </div>
+        <div>
+          <dt>TLS</dt>
+          <dd>{instance.tlsEnabled ? <span className="tls-badge"><LockIcon /> Required</span> : "Off"}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd title={created.toLocaleString()}>{created.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</dd>
+        </div>
+        <div>
+          <dt>ID</dt>
+          <dd className="mono" title={instance.id}>
+            {instance.id.slice(0, 8)}
+          </dd>
+        </div>
+      </dl>
+
       {instance.status === "creating" && (
         <div className="banner info">
           <span className="spinner" style={{ marginRight: 8 }} />
-          Provisioning your database — this usually takes 10-30 seconds.
+          Provisioning. This usually takes 10 to 30 seconds.
         </div>
       )}
-      {instance.status === "error" && <div className="banner error">Failed to provision: {instance.error}</div>}
+      {instance.status === "error" && <div className="banner error">{instance.error}</div>}
       {instance.status === "stopped" && (
-        <div className="banner info">Stopped. Its data is safe on its volume; Start brings it back on the same connection URL.</div>
+        <div className="banner info">Stopped. Data stays on its volume; Start brings it back on the same endpoint.</div>
       )}
 
       {instance.status === "running" && (
         <>
           <TabBar
             tabs={[
-              { id: "simple", label: "Simple" },
+              { id: "overview", label: "Overview" },
               { id: "data", label: "Data" },
-              { id: "advanced", label: "Advanced" },
+              { id: "monitoring", label: "Monitoring" },
+              { id: "insights", label: "Insights" },
+              { id: "backups", label: "Backups" },
+              { id: "access", label: "Access" },
+              { id: "activity", label: "Activity" },
+              { id: "logs", label: "Logs" },
             ]}
             active={tab}
-            onChange={setTab}
+            onChange={changeTab}
           />
-          {tab === "simple" ? (
+          {tab === "overview" ? (
             <SimpleView instance={instance} />
           ) : tab === "data" ? (
             <BrowsePanel instance={instance} />
           ) : (
-            <AdvancedView instance={instance} />
+            <AdvancedView instance={instance} section={tab} />
           )}
         </>
       )}
@@ -1196,7 +1240,7 @@ function formatCell(value: unknown): string {
   return String(value);
 }
 
-function AdvancedView({ instance }: { instance: Instance }) {
+function AdvancedView({ instance, section }: { instance: Instance; section: Section }) {
   const toast = useToast();
   const confirmDialog = useConfirm();
   const navigate = useNavigate();
@@ -1374,24 +1418,10 @@ function AdvancedView({ instance }: { instance: Instance }) {
     }
   }
 
-  const [advTab, setAdvTab] = useState<"overview" | "insights" | "data" | "access" | "activity" | "logs">("overview");
+  const advTab = section === "monitoring" ? "overview" : section === "backups" ? "data" : section;
 
   return (
     <div className="advanced-view">
-      <TabBar
-        sub
-        tabs={[
-          { id: "overview", label: "Overview" },
-          { id: "insights", label: "Insights" },
-          { id: "data", label: "Backups & branching" },
-          { id: "access", label: "Access" },
-          { id: "activity", label: "Activity" },
-          { id: "logs", label: "Logs" },
-        ]}
-        active={advTab}
-        onChange={setAdvTab}
-      />
-
       {advTab === "overview" && (
       <>
       <section className="panel">
@@ -1736,7 +1766,7 @@ function InsightsPanel({ instance }: { instance: Instance }) {
               {data.queries.map((q, i) => (
                 <tr key={i}>
                   <td className="query-cell">
-                    {q.query}
+                    <div className="query-clamp" title={q.query}>{q.query}</div>
                     <div className="insights-bar" style={{ width: `${Math.max(2, (q.totalMs / maxTotal) * 100)}%` }} />
                   </td>
                   <td className="num">{q.calls.toLocaleString()}</td>

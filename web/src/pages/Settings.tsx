@@ -6,7 +6,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { AccessTokensPanel } from "../components/AccessTokensPanel";
 
 export default function Settings() {
-  const { user, setUser, logout } = useAuth();
+  const { user, setUser } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const [models, setModels] = useState<OpenRouterModel[] | null>(null);
@@ -21,6 +21,12 @@ export default function Settings() {
   const [publicHost, setPublicHost] = useState("");
   const [defaultTls, setDefaultTls] = useState(false);
   const [savingDeployment, setSavingDeployment] = useState(false);
+
+  useEffect(() => {
+    if (window.location.hash === "#tokens") {
+      requestAnimationFrame(() => document.getElementById("tokens")?.scrollIntoView({ block: "start" }));
+    }
+  }, []);
 
   useEffect(() => {
     if (!user?.isSuperadmin) return;
@@ -124,9 +130,11 @@ export default function Settings() {
 
   return (
     <div>
-      <div className="hero">
-        <h1>Settings</h1>
-        <p>Your account, access tokens for agents and scripts, and how Ask your data picks a model.</p>
+      <div className="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p className="page-sub">Your account, access tokens, deployment and users.</p>
+        </div>
       </div>
 
       {user && (
@@ -142,13 +150,14 @@ export default function Settings() {
               </>
             )}
           </dl>
-          <button className="danger" style={{ marginTop: 16 }} onClick={logout}>
-            Sign out
-          </button>
         </section>
       )}
 
-      {user && <AccessTokensPanel />}
+      {user && (
+        <div id="tokens">
+          <AccessTokensPanel />
+        </div>
+      )}
 
       {user?.isSuperadmin && deployment && (
         <section className="panel">

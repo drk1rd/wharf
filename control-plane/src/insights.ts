@@ -42,6 +42,9 @@ export async function getQueryInsights(row: InstanceRow): Promise<InsightsResult
              FROM pg_stat_statements
             WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
               AND query NOT ILIKE '%pg_stat_statements%'
+              -- Catalog reads come from the data browser and schema tools,
+              -- not the app; they'd only crowd out the queries that matter.
+              AND query !~* '\\m(pg_catalog|information_schema|pg_class|pg_namespace|pg_proc|pg_attribute|pg_attrdef|pg_type|pg_description|pg_depend|pg_extension|pg_constraint|pg_index|pg_settings|pg_database|pg_roles|pg_init_privs)\\M'
             ORDER BY total_exec_time DESC LIMIT 25`
         );
         return {
