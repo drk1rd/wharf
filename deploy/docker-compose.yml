@@ -13,9 +13,24 @@ services:
     ports:
       - "8080:8080"
     environment:
-      # Where the control plane's OWN queries reach sibling database containers
-      # from inside its own container — the docker host gateway, not "localhost".
+      # The control plane and every database share this Docker network, so it
+      # reaches them by container name — no detour through published ports.
+      WHARF_DOCKER_NETWORK: wharf
+      # Fallback probe path for databases created before the shared network.
       WHARF_PROBE_HOST: host.docker.internal
+      # 0.0.0.0 publishes database ports to the network; 127.0.0.1 keeps them
+      # on this machine only (reach them over SSH/Tailscale/a tunnel).
+      WHARF_BIND_ADDRESS: ${WHARF_BIND_ADDRESS:-0.0.0.0}
+      WHARF_PORT_RANGE: ${WHARF_PORT_RANGE:-20000-29999}
+      # Optional offsite backups to any S3-compatible store (S3, R2, B2, MinIO…).
+      WHARF_BACKUP_S3_BUCKET: ${WHARF_BACKUP_S3_BUCKET:-}
+      WHARF_BACKUP_S3_ACCESS_KEY_ID: ${WHARF_BACKUP_S3_ACCESS_KEY_ID:-}
+      WHARF_BACKUP_S3_SECRET_ACCESS_KEY: ${WHARF_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      WHARF_BACKUP_S3_ENDPOINT: ${WHARF_BACKUP_S3_ENDPOINT:-}
+      WHARF_BACKUP_S3_REGION: ${WHARF_BACKUP_S3_REGION:-}
+      WHARF_BACKUP_S3_FORCE_PATH_STYLE: ${WHARF_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      # Bearer token for Prometheus to scrape GET /metrics.
+      WHARF_METRICS_TOKEN: ${WHARF_METRICS_TOKEN:-}
       # Where connection strings shown to you point — the machine you're running
       # `docker compose up` on. Change this if you're exposing Wharf elsewhere.
       WHARF_PUBLIC_HOST: ${WHARF_PUBLIC_HOST:-localhost}
@@ -51,15 +66,25 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - wharf-control-plane-data:/data
+    networks:
+      - wharf
     restart: unless-stopped
 
   web:
     image: ghcr.io/${WHARF_IMAGE_OWNER:-drk1rd}/wharf-web:${WHARF_VERSION:-latest}
     ports:
-      - "5173:80"
+      - "${WHARF_WEB_PORT:-5173}:80"
     depends_on:
       - control-plane
+    networks:
+      - wharf
     restart: unless-stopped
+
+networks:
+  wharf:
+    # A fixed name (not "<project>_wharf") — the control plane attaches every
+    # database container it creates to this exact network.
+    name: wharf
 
 volumes:
   wharf-control-plane-data:

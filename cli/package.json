@@ -1,11 +1,29 @@
 {
-  "name": "@wharf/cli",
-  "private": true,
-  "version": "0.1.0",
+  "name": "wharfdb",
+  "version": "0.2.0",
+  "description": "CLI for Wharf — create, branch, query and connect to databases on your own server.",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "wharf": "./bin/wharf.js"
   },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://wharf.drk1rd.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drk1rd/wharf.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/drk1rd/wharf/issues"
+  },
+  "keywords": ["database", "postgres", "mysql", "mongodb", "redis", "clickhouse", "self-hosted", "cli", "mcp"],
   "dependencies": {
     "commander": "^12.1.0"
   }
