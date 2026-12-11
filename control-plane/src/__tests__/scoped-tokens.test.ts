@@ -70,13 +70,17 @@ test("a read-scoped token can read its own instance but not mutate it", async ()
   // adapter layer — only a 403 here would mean read access was wrongly denied.
   assert.notEqual(objects.status, 403);
 
+  // A read token CAN run queries now — through the engine-enforced read-only
+  // path (see BrowserAdapter.runReadOnlyQuery), not refused outright.
+  const query = await reader.post(`/api/instances/${instanceA.id}/browse/query`, { query: "SELECT 1" });
+  assert.notEqual(query.status, 403);
+
   for (const attempt of [
     () => reader.delete(`/api/instances/${instanceA.id}`),
     () => reader.patch(`/api/instances/${instanceA.id}/resize`, { cpu: "2" }),
     () => reader.post(`/api/instances/${instanceA.id}/backups`),
     () => reader.post(`/api/instances/${instanceA.id}/restore`, { backupId: "x" }),
     () => reader.patch(`/api/instances/${instanceA.id}/backup-schedule`, { intervalHours: 24, retentionCount: 5 }),
-    () => reader.post(`/api/instances/${instanceA.id}/browse/query`, { query: "SELECT 1" }),
     () => reader.post(`/api/instances/${instanceA.id}/browse/import`, { format: "json", target: "t", data: "[]" }),
   ]) {
     const res = await attempt();

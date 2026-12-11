@@ -99,6 +99,23 @@ export const postgresAdapter: BrowserAdapter = {
     });
   },
 
+  async runReadOnlyQuery(connectionString, query): Promise<QueryResult> {
+    return withClient(connectionString, async (client) => {
+      // READ ONLY transaction: the server itself rejects any write, DDL
+      // included (Postgres DDL is transactional). Extended query protocol:
+      // exactly one statement, so "SELECT 1; COMMIT; DROP ..." can't end the
+      // read-only transaction early and smuggle a write in after it.
+      await client.query("BEGIN TRANSACTION READ ONLY");
+      try {
+        await client.query("SET LOCAL statement_timeout = '30s'");
+        const res = await client.query({ text: query, queryMode: "extended" } as unknown as string);
+        return { columns: res.fields?.map((f) => f.name) ?? [], rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+      } finally {
+        await client.query("ROLLBACK").catch(() => undefined);
+      }
+    });
+  },
+
   async importRows(connectionString, target, rows): Promise<{ inserted: number }> {
     if (rows.length === 0) return { inserted: 0 };
     const table = quoteIdent(target);

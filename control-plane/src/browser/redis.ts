@@ -46,6 +46,16 @@ async function describeKey(client: ReturnType<typeof createClient>, key: string)
   }
 }
 
+/** Commands that can only read — the allowlist runReadOnlyQuery enforces. */
+const REDIS_READ_COMMANDS = new Set([
+  "GET", "MGET", "STRLEN", "GETRANGE", "EXISTS", "TYPE", "TTL", "PTTL", "DBSIZE", "SCAN", "KEYS",
+  "HGET", "HMGET", "HGETALL", "HKEYS", "HVALS", "HLEN", "HEXISTS", "HSCAN",
+  "LRANGE", "LLEN", "LINDEX",
+  "SMEMBERS", "SCARD", "SISMEMBER", "SSCAN",
+  "ZRANGE", "ZREVRANGE", "ZRANGEBYSCORE", "ZCARD", "ZSCORE", "ZRANK", "ZSCAN", "ZCOUNT",
+  "XRANGE", "XREVRANGE", "XLEN", "PING",
+]);
+
 export const redisAdapter: BrowserAdapter = {
   async listObjects(connectionString): Promise<BrowseObject[]> {
     return withClient(connectionString, async (client) => {
@@ -73,6 +83,21 @@ export const redisAdapter: BrowserAdapter = {
   async runQuery(connectionString, query): Promise<QueryResult> {
     const args = tokenize(query.trim());
     if (args.length === 0) throw new Error("empty command");
+    return withClient(connectionString, async (client) => {
+      const result = await client.sendCommand(args);
+      const rows = Array.isArray(result) ? result : [result];
+      return { rows, rowCount: rows.length };
+    });
+  },
+
+  async runReadOnlyQuery(connectionString, query): Promise<QueryResult> {
+    const args = tokenize(query.trim());
+    if (args.length === 0) throw new Error("empty command");
+    if (!REDIS_READ_COMMANDS.has(args[0].toUpperCase())) {
+      const err = new Error(`${args[0].toUpperCase()} isn't a read-only command — allowed: ${[...REDIS_READ_COMMANDS].join(", ")}`);
+      (err as Error & { status?: number }).status = 400;
+      throw err;
+    }
     return withClient(connectionString, async (client) => {
       const result = await client.sendCommand(args);
       const rows = Array.isArray(result) ? result : [result];

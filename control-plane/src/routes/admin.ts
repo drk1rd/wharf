@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import { usersRepo, sessionsRepo, instancesRepo, type UserRow } from "../db.js";
+import { usersRepo, sessionsRepo, instancesRepo, personalTokensRepo, type UserRow } from "../db.js";
 import { requireSuperadmin } from "../auth.js";
 
 export const adminRouter = Router();
@@ -87,6 +87,7 @@ adminRouter.delete("/users/:id", (req, res) => {
       instancesRepo.update(instance.id, { owner_id: null });
     }
     sessionsRepo.removeForUser(req.params.id);
+    personalTokensRepo.removeForUser(req.params.id);
     usersRepo.remove(req.params.id);
     res.status(204).end();
   } catch (err) {

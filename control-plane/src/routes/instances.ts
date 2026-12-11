@@ -1,12 +1,24 @@
 import { Router, type Response } from "express";
 import { instancesRepo, type InstanceRow } from "../db.js";
 import { listManifests } from "../manifests/registry.js";
-import { connectionInfo, createBranch, createInstance, deleteInstance, requireOwnedInstance, requireRunningInstance, resizeInstance } from "../instances.js";
+import {
+  connectionInfo,
+  createBranch,
+  createInstance,
+  deleteInstance,
+  requireOwnedInstance,
+  requireRunningInstance,
+  resizeInstance,
+  setInstanceTtl,
+  startInstance,
+  stopInstance,
+} from "../instances.js";
 import { caCertificatePem } from "../tls.js";
 import { getContainerLogs, getContainerStats } from "../docker.js";
 import { backupSupported, createBackup, getBackupSchedule, listBackups, restoreBackup, setBackupSchedule } from "../backups.js";
 import { listApiTokens, mintApiToken, ownerIdFor, requireWriteAccess, revokeApiToken } from "../auth.js";
 import { listAuditLog, recordAudit } from "../audit.js";
+import { getQueryInsights } from "../insights.js";
 
 export const instancesRouter = Router();
 
@@ -20,7 +32,7 @@ function respondError(res: Response, err: unknown): void {
   res.status(status).json({ error: err instanceof Error ? err.message : String(err) });
 }
 
-function publicInstance(row: ReturnType<typeof instancesRepo.get>) {
+export function publicInstance(row: ReturnType<typeof instancesRepo.get>) {
   if (!row) return null;
   const conn = connectionInfo(row);
   return {
@@ -35,6 +47,9 @@ function publicInstance(row: ReturnType<typeof instancesRepo.get>) {
     resources: { cpu: row.cpu, memoryMb: row.memory_mb, diskGb: row.disk_gb },
     connection: conn,
     tlsEnabled: Boolean(row.tls_enabled),
+    flavor: row.flavor ?? null,
+    expiresAt: row.expires_at ?? null,
+    parentId: row.parent_id ?? null,
     backupSupported: backupSupported(row.engine),
     backupSchedule: toPublicSchedule(getBackupSchedule(row.id)),
   };
@@ -53,6 +68,7 @@ instancesRouter.get("/engines", (_req, res) => {
       versions: m.versions,
       defaultVersion: m.defaultVersion,
       tlsSupported: Boolean(m.tls),
+      flavors: (m.flavors ?? []).map((f) => ({ id: f.id, label: f.label, description: f.description })),
     }))
   );
 });
@@ -85,7 +101,7 @@ instancesRouter.post("/instances", async (req, res) => {
     res.status(403).json({ error: "a scoped token can't create new instances — it's bound to the one it was minted for" });
     return;
   }
-  const { name, engine, version, tls } = req.body ?? {};
+  const { name, engine, version, tls, flavor, ttlMinutes } = req.body ?? {};
   if (typeof engine !== "string") {
     res.status(400).json({ error: "engine is required" });
     return;
@@ -94,13 +110,21 @@ instancesRouter.post("/instances", async (req, res) => {
     res.status(400).json({ error: "tls must be a boolean" });
     return;
   }
+  if (flavor !== undefined && typeof flavor !== "string") {
+    res.status(400).json({ error: "flavor must be a string" });
+    return;
+  }
+  if (ttlMinutes !== undefined && ttlMinutes !== null && typeof ttlMinutes !== "number") {
+    res.status(400).json({ error: "ttlMinutes must be a number" });
+    return;
+  }
   try {
     const row = await createInstance(
       typeof name === "string" && name.trim() ? name.trim() : `${engine}-${Date.now()}`,
       engine,
       ownerIdFor(req.auth!),
       version,
-      { tls }
+      { tls, flavor, ttlMinutes: ttlMinutes ?? undefined }
     );
     res.status(201).json(publicInstance(row));
   } catch (err) {
@@ -160,10 +184,50 @@ instancesRouter.post("/instances/:id/branches", async (req, res) => {
       res.status(403).json({ error: "a scoped token can't create branches — it's bound to a single existing instance" });
       return;
     }
-    const { name } = req.body ?? {};
-    const branch = await createBranch(req.params.id, req.auth!, typeof name === "string" ? name : undefined);
+    const { name, ttlMinutes } = req.body ?? {};
+    const branch = await createBranch(req.params.id, req.auth!, typeof name === "string" ? name : undefined, {
+      ttlMinutes: typeof ttlMinutes === "number" ? ttlMinutes : undefined,
+    });
     recordAudit(req.params.id, req.auth!, "branch.create", `${branch.id} (${branch.name})`);
     res.status(201).json(publicInstance(branch));
+  } catch (err) {
+    respondError(res, err);
+  }
+});
+
+instancesRouter.post("/instances/:id/stop", async (req, res) => {
+  try {
+    requireWriteAccess(req.auth!);
+    const row = await stopInstance(req.params.id, req.auth!);
+    recordAudit(req.params.id, req.auth!, "stop");
+    res.json(publicInstance(row));
+  } catch (err) {
+    respondError(res, err);
+  }
+});
+
+instancesRouter.post("/instances/:id/start", async (req, res) => {
+  try {
+    requireWriteAccess(req.auth!);
+    const row = await startInstance(req.params.id, req.auth!);
+    recordAudit(req.params.id, req.auth!, "start");
+    res.json(publicInstance(row));
+  } catch (err) {
+    respondError(res, err);
+  }
+});
+
+instancesRouter.patch("/instances/:id/ttl", (req, res) => {
+  try {
+    requireWriteAccess(req.auth!);
+    const { ttlMinutes } = req.body ?? {};
+    if (ttlMinutes !== null && typeof ttlMinutes !== "number") {
+      res.status(400).json({ error: "ttlMinutes must be a number, or null to keep the instance forever" });
+      return;
+    }
+    const row = setInstanceTtl(req.params.id, req.auth!, ttlMinutes);
+    recordAudit(req.params.id, req.auth!, "ttl.set", ttlMinutes === null ? "forever" : `${ttlMinutes}m`);
+    res.json(publicInstance(row));
   } catch (err) {
     respondError(res, err);
   }
@@ -174,6 +238,15 @@ instancesRouter.get("/instances/:id/metrics", async (req, res) => {
     const row = requireRunningInstance(req.params.id, req.auth!);
     const stats = await getContainerStats(row.container_id as string);
     res.json(stats);
+  } catch (err) {
+    respondError(res, err);
+  }
+});
+
+instancesRouter.get("/instances/:id/insights", async (req, res) => {
+  try {
+    const row = requireRunningInstance(req.params.id, req.auth!);
+    res.json(await getQueryInsights(row));
   } catch (err) {
     respondError(res, err);
   }

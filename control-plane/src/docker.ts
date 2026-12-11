@@ -26,6 +26,69 @@ export async function ensureImage(image: string): Promise<void> {
   });
 }
 
+/**
+ * Host address database ports are published on. "0.0.0.0" (the default, for
+ * backward compatibility) exposes every database to anything that can reach
+ * the host; "127.0.0.1" keeps them reachable only from the host itself (and
+ * from the control plane, when it joins the private Docker network below).
+ */
+export function bindAddress(): string {
+  return process.env.WHARF_BIND_ADDRESS || "0.0.0.0";
+}
+
+/**
+ * Optional user-defined Docker network shared by the control plane and every
+ * database container. When set, the control plane reaches databases by
+ * container name on it (no host port round-trip), which is what lets
+ * WHARF_BIND_ADDRESS=127.0.0.1 work from inside the compose stack.
+ */
+export function dockerNetwork(): string | null {
+  return process.env.WHARF_DOCKER_NETWORK || null;
+}
+
+export function containerNameFor(instanceId: string): string {
+  return `wharf-${instanceId}`;
+}
+
+/** Inclusive host port range Wharf allocates fixed database ports from. */
+export function portRange(): { min: number; max: number } {
+  const raw = process.env.WHARF_PORT_RANGE || "20000-29999";
+  const m = /^(\d+)-(\d+)$/.exec(raw.trim());
+  const min = m ? Number(m[1]) : 20000;
+  const max = m ? Number(m[2]) : 29999;
+  if (!(min >= 1024 && max <= 65535 && min <= max)) return { min: 20000, max: 29999 };
+  return { min, max };
+}
+
+/** Picks a random free port in range that isn't already recorded against another instance. */
+export function pickHostPort(taken: Set<number>, tried: Set<number>): number {
+  const { min, max } = portRange();
+  const size = max - min + 1;
+  if (taken.size + tried.size >= size) throw new Error("no free host ports left in WHARF_PORT_RANGE");
+  for (let i = 0; i < size * 2; i++) {
+    const port = min + Math.floor(Math.random() * size);
+    if (!taken.has(port) && !tried.has(port)) return port;
+  }
+  for (let port = min; port <= max; port++) if (!taken.has(port) && !tried.has(port)) return port;
+  throw new Error("no free host ports left in WHARF_PORT_RANGE");
+}
+
+function isPortConflict(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /port is already allocated|address already in use|bind for/i.test(msg);
+}
+
+async function ensureNetwork(name: string): Promise<void> {
+  try {
+    await docker.getNetwork(name).inspect();
+  } catch {
+    await docker.createNetwork({ Name: name, Driver: "bridge", Labels: { "wharf.network": "1" } }).catch((err) => {
+      // Lost a race with another create — fine, as long as it exists now.
+      if (!/already exists/i.test(String(err))) throw err;
+    });
+  }
+}
+
 export interface CreatedContainer {
   containerId: string;
   volumeName: string;
@@ -44,9 +107,18 @@ export async function createInstanceContainer(opts: {
   secrets: InstanceSecrets;
   /** Present only when the caller (instances.ts) has already issued a leaf cert and this engine's manifest supports TLS. */
   tlsCert?: LeafCert;
+  /** Host ports already recorded against other instances — never handed out twice. */
+  takenPorts?: Set<number>;
+  /** Extra args appended to the engine's server command (e.g. Postgres shared_preload_libraries). */
+  extraArgs?: string[];
+  /** Overrides the image chosen from manifest.image(version) — e.g. a pgvector-enabled build. */
+  imageOverride?: string;
+  /** Extra labels (e.g. wharf.expires-at for ephemeral databases). */
+  labels?: Record<string, string>;
 }): Promise<CreatedContainer> {
   const { instanceId, manifest, version, secrets, tlsCert } = opts;
-  const image = manifest.image(version);
+  const takenPorts = opts.takenPorts ?? new Set<number>();
+  const image = opts.imageOverride ?? manifest.image(version);
   await ensureImage(image);
 
   const volumeName = `wharf-${instanceId}`;
@@ -65,7 +137,7 @@ export async function createInstanceContainer(opts: {
     let cmd: string[] | undefined;
     if (useTls && manifest.tls) {
       const { certDir, runtimeUser, entrypoint: baseEntrypoint, args } = manifest.tls;
-      const argList = args(secrets, certDir).map(shellQuote).join(" ");
+      const argList = [...args(secrets, certDir), ...(opts.extraArgs ?? [])].map(shellQuote).join(" ");
       // putArchive always writes as root regardless of the container's own
       // runtime user (it's the same mechanism `docker cp` uses), and several
       // engines (Postgres) refuse to start with a key file the server
@@ -81,25 +153,42 @@ export async function createInstanceContainer(opts: {
       entrypoint = ["sh", "-c"];
       cmd = [wrapper];
     } else {
-      cmd = manifest.command ? manifest.command(secrets) : undefined;
+      const base = manifest.command ? manifest.command(secrets) : undefined;
+      if (opts.extraArgs?.length) {
+        cmd = [...(base ?? manifest.defaultCommand ?? []), ...opts.extraArgs];
+      } else {
+        cmd = base;
+      }
     }
 
-    const container = await docker.createContainer({
-      name: `wharf-${instanceId}`,
-      Image: image,
-      Env: Object.entries(manifest.env(secrets)).map(([k, v]) => `${k}=${v}`),
-      Entrypoint: entrypoint,
-      Cmd: cmd,
-      ExposedPorts: { [portKey]: {} },
-      Labels: { "wharf.instance": instanceId, "wharf.engine": manifest.id },
-      HostConfig: {
-        PortBindings: { [portKey]: [{ HostPort: "" }] },
-        Binds: [`${volumeName}:${manifest.dataPath}`],
-        RestartPolicy: { Name: "unless-stopped" },
-        NanoCpus: Math.round(parseFloat(manifest.resourceDefaults.cpu) * 1e9),
-        Memory: manifest.resourceDefaults.memoryMb * 1024 * 1024,
-      },
-    });
+    const network = dockerNetwork();
+    if (network) await ensureNetwork(network);
+
+    // A FIXED host port, chosen here and recorded on the instance row —
+    // never Docker's ephemeral "" binding, which Docker is free to
+    // re-assign on every container/daemon restart (silently breaking every
+    // connection string anyone had already copied).
+    const tried = new Set<number>();
+    for (let attempt = 0; ; attempt++) {
+      const hostPort = pickHostPort(takenPorts, tried);
+      tried.add(hostPort);
+      const container = await docker.createContainer({
+        name: containerNameFor(instanceId),
+        Image: image,
+        Env: Object.entries(manifest.env(secrets)).map(([k, v]) => `${k}=${v}`),
+        Entrypoint: entrypoint,
+        Cmd: cmd,
+        ExposedPorts: { [portKey]: {} },
+        Labels: { "wharf.instance": instanceId, "wharf.engine": manifest.id, ...(opts.labels ?? {}) },
+        HostConfig: {
+          PortBindings: { [portKey]: [{ HostIp: bindAddress(), HostPort: String(hostPort) }] },
+          Binds: [`${volumeName}:${manifest.dataPath}`],
+          RestartPolicy: { Name: "unless-stopped" },
+          NanoCpus: Math.round(parseFloat(manifest.resourceDefaults.cpu) * 1e9),
+          Memory: manifest.resourceDefaults.memoryMb * 1024 * 1024,
+          ...(network ? { NetworkMode: network } : {}),
+        },
+      });
 
     if (useTls && tlsCert && manifest.tls) {
       // A created-but-not-started container already has a real (writable)
@@ -117,23 +206,47 @@ export async function createInstanceContainer(opts: {
       await container.putArchive(buildTarArchive(files), { path: "/" });
     }
 
-    try {
-      await container.start();
-      const inspect = await container.inspect();
-      const bindings = inspect.NetworkSettings.Ports[portKey];
-      const hostPort = Number(bindings?.[0]?.HostPort);
-      if (!hostPort) {
-        throw new Error("container started but no host port was bound");
+      try {
+        await container.start();
+        return { containerId: container.id, volumeName, hostPort };
+      } catch (err) {
+        await container.remove({ force: true }).catch(() => undefined);
+        // Something outside Wharf already holds this port — pick another.
+        if (isPortConflict(err) && attempt < 20) continue;
+        throw err;
       }
-      return { containerId: container.id, volumeName, hostPort };
-    } catch (err) {
-      await container.remove({ force: true }).catch(() => undefined);
-      throw err;
     }
   } catch (err) {
     await docker.getVolume(volumeName).remove().catch(() => undefined);
     throw err;
   }
+}
+
+/** What Docker reports right now for one instance's container — used by the startup reconciler. */
+export async function inspectInstanceContainer(
+  containerId: string,
+  containerPort: number
+): Promise<{ running: boolean; hostPort: number | null } | null> {
+  try {
+    const info = await docker.getContainer(containerId).inspect();
+    const bindings = info.NetworkSettings.Ports?.[`${containerPort}/tcp`];
+    const hostPort = Number(bindings?.[0]?.HostPort) || null;
+    return { running: Boolean(info.State?.Running), hostPort };
+  } catch {
+    return null;
+  }
+}
+
+export async function startContainer(containerId: string): Promise<void> {
+  await docker.getContainer(containerId).start().catch((err) => {
+    if (!/already started/i.test(String(err))) throw err;
+  });
+}
+
+export async function stopContainer(containerId: string): Promise<void> {
+  await docker.getContainer(containerId).stop().catch((err) => {
+    if (!/not running|already stopped/i.test(String(err))) throw err;
+  });
 }
 
 /** Live resource resize on a running container — no restart, no recreation. */

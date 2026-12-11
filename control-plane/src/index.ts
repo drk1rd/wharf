@@ -4,6 +4,7 @@ import { runDueBackups } from "./backups.js";
 import { checkResourceAlerts } from "./alerts.js";
 import { getContainerStats } from "./docker.js";
 import { instancesRepo } from "./db.js";
+import { expireInstances, reconcileInstances } from "./instances.js";
 
 const app = buildApp();
 const port = Number(process.env.PORT ?? 8080);
@@ -18,7 +19,11 @@ app.listen(port, () => {
 // scheduled backups are exercised directly by calling runDueBackups(), not
 // by waiting on this interval.
 const schedulerIntervalMs = Number(process.env.WHARF_SCHEDULER_INTERVAL_MS ?? 60_000);
+void reconcileInstances().catch((err) => console.error("[wharf] startup reconcile failed:", err));
+
 setInterval(() => {
+  void reconcileInstances().catch(() => undefined);
+  void expireInstances();
   void runDueBackups((id) => instancesRepo.get(id));
   void checkResourceAlerts(instancesRepo.list(), getContainerStats);
 }, schedulerIntervalMs).unref();

@@ -62,6 +62,11 @@ export const mongodbAdapter: BrowserAdapter = {
     });
   },
 
+  /** runQuery is already find()-only — no $where/eval, no writes — so it's read-only by construction. */
+  async runReadOnlyQuery(connectionString, query): Promise<QueryResult> {
+    return mongodbAdapter.runQuery(connectionString, query);
+  },
+
   async importRows(connectionString, target, rows): Promise<{ inserted: number }> {
     if (rows.length === 0) return { inserted: 0 };
     return withClient(connectionString, async (client) => {

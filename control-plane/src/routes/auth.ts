@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { usersRepo, sessionsRepo } from "../db.js";
-import { clearSessionCookie, createSession, setSessionCookie } from "../auth.js";
+import { usersRepo, sessionsRepo, personalTokensRepo } from "../db.js";
+import { clearSessionCookie, createSession, mintPersonalToken, setSessionCookie } from "../auth.js";
 import { hashPassword, isValidEmail, isValidPassword, verifyPassword } from "../users.js";
 
 export const authRouter = Router();
@@ -62,6 +62,46 @@ authRouter.post("/auth/login", (req, res) => {
   const { token, expiresAt } = createSession(user.id);
   setSessionCookie(res, token, expiresAt);
   res.json(publicUser(user));
+});
+
+// Personal access tokens — the signed-in user's own credential for the CLI,
+// scripts and MCP clients. Acts as that user; optionally read-only.
+authRouter.get("/auth/tokens", (req, res) => {
+  const auth = req.auth;
+  if (!auth || auth.kind !== "user") {
+    res.status(401).json({ error: "sign in required" });
+    return;
+  }
+  res.json(
+    personalTokensRepo.listForUser(auth.userId).map((t) => ({
+      id: t.id,
+      name: t.name,
+      readOnly: Boolean(t.read_only),
+      createdAt: t.created_at,
+      lastUsedAt: t.last_used_at,
+    }))
+  );
+});
+
+authRouter.post("/auth/tokens", (req, res) => {
+  const auth = req.auth;
+  if (!auth || auth.kind !== "user") {
+    res.status(401).json({ error: "sign in required" });
+    return;
+  }
+  const { name, readOnly } = req.body ?? {};
+  const { token, row } = mintPersonalToken(auth.userId, typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : null, readOnly === true);
+  res.status(201).json({ token, id: row.id, name: row.name, readOnly: Boolean(row.read_only), createdAt: row.created_at });
+});
+
+authRouter.delete("/auth/tokens/:id", (req, res) => {
+  const auth = req.auth;
+  if (!auth || auth.kind !== "user") {
+    res.status(401).json({ error: "sign in required" });
+    return;
+  }
+  personalTokensRepo.remove(req.params.id, auth.userId);
+  res.status(204).end();
 });
 
 authRouter.post("/auth/logout", (req, res) => {

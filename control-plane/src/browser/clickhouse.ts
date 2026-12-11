@@ -37,9 +37,13 @@ function parseConnection(connectionString: string): ConnParts {
 const READ_QUERY_RE = /^\s*(SELECT|WITH|SHOW|DESCRIBE|DESC|EXISTS|EXPLAIN)\b/i;
 
 /** POSTs a query to ClickHouse's HTTP interface and parses the FORMAT JSON envelope. */
-async function query(connectionString: string, sql: string): Promise<{ columns: string[]; rows: unknown[] }> {
+async function query(connectionString: string, sql: string, opts: { readonly?: boolean } = {}): Promise<{ columns: string[]; rows: unknown[] }> {
   const { origin, user, password, database } = parseConnection(connectionString);
-  const url = `${origin}/?database=${encodeURIComponent(database)}&user=${encodeURIComponent(user)}&password=${encodeURIComponent(password)}`;
+  // readonly=1 is enforced by the ClickHouse server: no writes, no DDL, and
+  // no changing settings (so the query can't switch readonly back off).
+  const url =
+    `${origin}/?database=${encodeURIComponent(database)}&user=${encodeURIComponent(user)}&password=${encodeURIComponent(password)}` +
+    (opts.readonly ? "&readonly=1&max_execution_time=30" : "");
   const trimmed = sql.trim().replace(/;+\s*$/, "");
   const hasFormat = /\bFORMAT\s+\w+\s*$/i.test(trimmed);
   const isRead = READ_QUERY_RE.test(trimmed);
@@ -120,6 +124,11 @@ export const clickhouseAdapter: BrowserAdapter = {
 
   async runQuery(connectionString, sql): Promise<QueryResult> {
     const { columns, rows } = await query(connectionString, sql);
+    return { columns, rows, rowCount: rows.length };
+  },
+
+  async runReadOnlyQuery(connectionString, sql): Promise<QueryResult> {
+    const { columns, rows } = await query(connectionString, sql, { readonly: true });
     return { columns, rows, rowCount: rows.length };
   },
 

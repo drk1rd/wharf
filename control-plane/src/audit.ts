@@ -7,7 +7,7 @@ function actorLabel(auth: AuthContext): string {
     case "admin":
       return "admin";
     case "user":
-      return auth.isSuperadmin ? `superadmin:${auth.userId}` : `user:${auth.userId}`;
+      return (auth.isSuperadmin ? `superadmin:${auth.userId}` : `user:${auth.userId}`) + (auth.via === "pat" ? " (token)" : "");
     case "scoped":
       return `token:${auth.tokenId}`;
   }

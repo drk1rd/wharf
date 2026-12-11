@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { sessionsRepo, apiTokensRepo, usersRepo, type ApiTokenRow, type InstanceRow } from "./db.js";
+import { sessionsRepo, apiTokensRepo, usersRepo, personalTokensRepo, type ApiTokenRow, type InstanceRow, type PersonalTokenRow } from "./db.js";
 
 const SESSION_COOKIE = "wharf_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -10,7 +10,7 @@ const cookieSecure = process.env.WHARF_COOKIE_SECURE === "true";
 
 export type AuthContext =
   | { kind: "admin" }
-  | { kind: "user"; userId: string; isSuperadmin: boolean }
+  | { kind: "user"; userId: string; isSuperadmin: boolean; readOnly?: boolean; via?: "session" | "pat" }
   | { kind: "scoped"; instanceId: string; scope: "read" | "write"; tokenId: string };
 
 declare global {
@@ -112,9 +112,40 @@ function resolveApiToken(presented: string): { instanceId: string; scope: "read"
   return { instanceId: row.instance_id, scope: row.scope, tokenId: row.id };
 }
 
+const PAT_PREFIX = "wpat_"; // "wharf personal access token"
+
+/** Mints a personal access token acting as this user — returned once; only its hash is stored. */
+export function mintPersonalToken(userId: string, name: string | null, readOnly: boolean): { token: string; row: PersonalTokenRow } {
+  const token = PAT_PREFIX + randomBytes(24).toString("hex");
+  const row: PersonalTokenRow = {
+    id: randomUUID(),
+    user_id: userId,
+    token_hash: hashToken(token),
+    name,
+    read_only: readOnly ? 1 : 0,
+    created_at: new Date().toISOString(),
+    last_used_at: null,
+  };
+  personalTokensRepo.insert(row);
+  return { token, row };
+}
+
+function resolvePersonalToken(presented: string): PersonalTokenRow | null {
+  if (!presented.startsWith(PAT_PREFIX)) return null;
+  const row = personalTokensRepo.getByHash(hashToken(presented));
+  if (!row) return null;
+  personalTokensRepo.touch(row.id, new Date().toISOString());
+  return row;
+}
+
+/** True when this caller may only read — a read-scoped instance token, or a read-only personal token. */
+export function isReadOnly(auth: AuthContext): boolean {
+  return (auth.kind === "scoped" && auth.scope === "read") || (auth.kind === "user" && Boolean(auth.readOnly));
+}
+
 /** Throws (403) for a read-scoped token attempting to mutate — every route that writes calls this once req.auth is known. Every other kind (admin/user, and write-scoped tokens) is unrestricted here; whether the caller may touch this *particular* instance at all is canAccessInstance's job, not this one's. */
 export function requireWriteAccess(auth: AuthContext): void {
-  if (auth.kind === "scoped" && auth.scope === "read") {
+  if (isReadOnly(auth)) {
     const err = new Error("this token is read-only");
     (err as Error & { status?: number }).status = 403;
     throw err;
@@ -132,7 +163,10 @@ export function requireSuperadmin(auth: AuthContext): void {
 
 /** Attaches req.auth on every request, without rejecting — routes decide what each AuthContext kind may do. */
 export function identify(req: Request, _res: Response, next: NextFunction): void {
-  const provided = req.header("x-wharf-token");
+  // Either header works: x-wharf-token (the CLI's), or a standard
+  // "Authorization: Bearer ..." (what MCP clients and most HTTP tooling send).
+  const bearer = /^Bearer\s+(.+)$/i.exec(req.header("authorization") ?? "")?.[1]?.trim();
+  const provided = req.header("x-wharf-token") || bearer;
   if (adminToken && provided === adminToken) {
     req.auth = { kind: "admin" };
     next();
@@ -140,6 +174,15 @@ export function identify(req: Request, _res: Response, next: NextFunction): void
   }
 
   if (provided) {
+    const pat = resolvePersonalToken(provided);
+    if (pat) {
+      const user = usersRepo.getById(pat.user_id);
+      if (user) {
+        req.auth = { kind: "user", userId: user.id, isSuperadmin: Boolean(user.is_superadmin), readOnly: Boolean(pat.read_only), via: "pat" };
+        next();
+        return;
+      }
+    }
     const scoped = resolveApiToken(provided);
     if (scoped) {
       req.auth = { kind: "scoped", instanceId: scoped.instanceId, scope: scoped.scope, tokenId: scoped.tokenId };

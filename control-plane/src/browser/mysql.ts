@@ -97,6 +97,29 @@ export const mysqlAdapter: BrowserAdapter = {
     });
   },
 
+  async runReadOnlyQuery(connectionString, query): Promise<QueryResult> {
+    const normalized = query.trim().replace(/;+\s*$/, "");
+    // MySQL DDL implicitly commits (ending a READ ONLY transaction before it
+    // runs), so the statement kind is checked too — and mysql2 runs exactly
+    // one statement per call unless multipleStatements is on (it isn't).
+    if (!/^(select|with|show|describe|desc|explain)\b/i.test(normalized) || /\binto\s+(outfile|dumpfile)\b/i.test(normalized)) {
+      const err = new Error("only read-only statements (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN) are allowed here");
+      (err as Error & { status?: number }).status = 400;
+      throw err;
+    }
+    return withConnection(connectionString, async (conn) => {
+      await conn.query("START TRANSACTION READ ONLY");
+      try {
+        const [rows, fields] = await conn.query({ sql: normalized, timeout: 30_000 });
+        const columns = Array.isArray(fields) ? fields.map((f) => f.name) : [];
+        const resultRows = Array.isArray(rows) ? rows : [rows];
+        return { columns, rows: resultRows, rowCount: resultRows.length };
+      } finally {
+        await conn.query("ROLLBACK").catch(() => undefined);
+      }
+    });
+  },
+
   async importRows(connectionString, target, rows): Promise<{ inserted: number }> {
     if (rows.length === 0) return { inserted: 0 };
     const table = quoteIdent(target);

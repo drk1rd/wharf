@@ -2,7 +2,18 @@ import { randomUUID } from "node:crypto";
 import { instancesRepo, apiTokensRepo, type InstanceRow } from "./db.js";
 import { getManifest } from "./manifests/registry.js";
 import type { InstanceSecrets, ServiceManifest } from "./manifests/types.js";
-import { createInstanceContainer, stopAndRemoveContainer, updateContainerResources, waitForPort } from "./docker.js";
+import {
+  containerNameFor,
+  createInstanceContainer,
+  dockerNetwork,
+  inspectInstanceContainer,
+  startContainer,
+  stopAndRemoveContainer,
+  stopContainer,
+  updateContainerResources,
+  waitForPort,
+} from "./docker.js";
+import type { EngineFlavor } from "./manifests/types.js";
 import { canAccessInstance, type AuthContext } from "./auth.js";
 import { getBrowserAdapter } from "./browser/registry.js";
 import { createBackup, deleteBackupsForInstance, restoreBackupInto } from "./backups.js";
@@ -30,11 +41,23 @@ export function connectionInfo(row: InstanceRow): { host: string; port: number; 
  * need to reach the instance the same way the readiness probe does, not the
  * way an end user's browser/CLI does.
  */
+/**
+ * Where the control plane itself reaches an instance: by container name on
+ * the shared Docker network when WHARF_DOCKER_NETWORK is set (so databases
+ * can be bound to 127.0.0.1, or not reachable from outside at all), else
+ * through the published host port via WHARF_PROBE_HOST.
+ */
+export function internalEndpoint(instanceId: string, hostPort: number, containerPort: number): { host: string; port: number } {
+  if (dockerNetwork()) return { host: containerNameFor(instanceId), port: containerPort };
+  return { host: probeHost(), port: hostPort };
+}
+
 export function internalConnectionString(row: InstanceRow): string | null {
   const manifest = getManifest(row.engine);
   if (!manifest || !row.host_port || !row.username || !row.password || !row.database_name) return null;
   const secrets: InstanceSecrets = { username: row.username, password: row.password, database: row.database_name };
-  const base = manifest.connectionString(secrets, probeHost(), row.host_port);
+  const ep = internalEndpoint(row.id, row.host_port, manifest.containerPort);
+  const base = manifest.connectionString(secrets, ep.host, ep.port);
   const suffix = row.tls_enabled && manifest.tls ? manifest.tls.internalConnectionSuffix() : "";
   return base + suffix;
 }
@@ -94,7 +117,7 @@ export async function createInstance(
   engine: string,
   ownerId: string | null,
   version?: string,
-  opts: { seed?: boolean; tls?: boolean } = {}
+  opts: { seed?: boolean; tls?: boolean; flavor?: string; ttlMinutes?: number; parentId?: string } = {}
 ): Promise<InstanceRow> {
   if (MAX_INSTANCES > 0 && instancesRepo.list().length >= MAX_INSTANCES) {
     const err = new Error(`this Wharf instance is at its limit of ${MAX_INSTANCES} databases — delete one before creating another`);
@@ -105,6 +128,15 @@ export async function createInstance(
   const manifest = getManifest(engine);
   if (!manifest) throw new Error(`unknown engine: ${engine}`);
   const resolvedVersion = version && manifest.versions.includes(version) ? version : manifest.defaultVersion;
+  const flavor = resolveFlavor(manifest, opts.flavor);
+
+  let expiresAt: string | null = null;
+  if (opts.ttlMinutes !== undefined && opts.ttlMinutes !== null) {
+    if (!Number.isFinite(opts.ttlMinutes) || opts.ttlMinutes < 5 || opts.ttlMinutes > 60 * 24 * 30) {
+      badRequest("ttlMinutes must be between 5 and 43200 (30 days)");
+    }
+    expiresAt = new Date(Date.now() + opts.ttlMinutes * 60_000).toISOString();
+  }
 
   assertWithinResourceBudget(parseFloat(manifest.resourceDefaults.cpu), manifest.resourceDefaults.memoryMb);
 
@@ -138,11 +170,14 @@ export async function createInstance(
     created_at: new Date().toISOString(),
     error: null,
     tls_enabled: tlsEnabled ? 1 : 0,
+    flavor: flavor?.id ?? null,
+    expires_at: expiresAt,
+    parent_id: opts.parentId ?? null,
   };
   instancesRepo.insert(row);
 
   // Provision in the background — the client polls GET /api/instances/:id for status.
-  void provision(id, manifest, resolvedVersion, secrets, opts.seed ?? true, tlsEnabled);
+  void provision(id, manifest, resolvedVersion, secrets, opts.seed ?? true, tlsEnabled, flavor);
 
   return row;
 }
@@ -183,7 +218,8 @@ async function provision(
   version: string,
   secrets: InstanceSecrets,
   seed: boolean,
-  tlsEnabled: boolean
+  tlsEnabled: boolean,
+  flavor: EngineFlavor | null = null
 ): Promise<void> {
   try {
     // Signed against the public host, not the probe host — the leaf cert's
@@ -203,15 +239,24 @@ async function provision(
       version,
       secrets,
       tlsCert,
+      takenPorts: instancesRepo.takenPorts(),
+      imageOverride: flavor ? flavor.image(version) : undefined,
+      extraArgs: flavor?.serverArgs,
     });
     instancesRepo.update(id, { container_id: containerId, volume_name: volumeName, host_port: hostPort });
 
-    const tcpReady = await waitForPort(probeHost(), hostPort);
+    const ep = internalEndpoint(id, hostPort, manifest.containerPort);
+    // Extension images (PostGIS, Timescale) are bigger and take longer on first pull/initdb.
+    const tcpReady = await waitForPort(ep.host, ep.port, 90_000);
     if (!tcpReady) throw new Error("engine did not become reachable in time");
 
     const suffix = tlsEnabled && manifest.tls ? manifest.tls.internalConnectionSuffix() : "";
-    const connectionString = manifest.connectionString(secrets, probeHost(), hostPort) + suffix;
-    await waitForAdapterReady(manifest.browserAdapter, connectionString);
+    const connectionString = manifest.connectionString(secrets, ep.host, ep.port) + suffix;
+    await waitForAdapterReady(manifest.browserAdapter, connectionString, 60_000);
+
+    for (const statement of flavor?.initStatements ?? []) {
+      await getBrowserAdapter(manifest.browserAdapter).runQuery(connectionString, statement);
+    }
 
     if (SEED_SAMPLE_DATA && seed) {
       // Best-effort: a fresh instance still counts as successfully provisioned
@@ -246,6 +291,95 @@ function badRequest(message: string): never {
   const err = new Error(message);
   (err as Error & { status?: number }).status = 400;
   throw err;
+}
+
+function resolveFlavor(manifest: ServiceManifest, flavorId: string | undefined): EngineFlavor | null {
+  if (!manifest.flavors || manifest.flavors.length === 0) {
+    if (flavorId && flavorId !== "standard") badRequest(`${manifest.displayName} has no flavors`);
+    return null;
+  }
+  if (!flavorId) return manifest.flavors[0];
+  const found = manifest.flavors.find((f) => f.id === flavorId);
+  if (!found) badRequest(`unknown ${manifest.displayName} flavor: ${flavorId} (available: ${manifest.flavors.map((f) => f.id).join(", ")})`);
+  return found;
+}
+
+/** Stops a running instance's container — data stays on its volume; start brings it back on the same port. */
+export async function stopInstance(id: string, auth: AuthContext): Promise<InstanceRow> {
+  const row = requireRunningInstance(id, auth);
+  await stopContainer(row.container_id as string);
+  instancesRepo.update(id, { status: "stopped" });
+  return instancesRepo.get(id)!;
+}
+
+export async function startInstance(id: string, auth: AuthContext): Promise<InstanceRow> {
+  const row = requireOwnedInstance(id, auth);
+  if (row.status !== "stopped" || !row.container_id) {
+    const err = new Error(`only a stopped instance can be started (status: ${row.status})`);
+    (err as Error & { status?: number }).status = 409;
+    throw err;
+  }
+  await startContainer(row.container_id);
+  const manifest = getManifest(row.engine);
+  const connectionString = internalConnectionString(row);
+  if (manifest && connectionString) await waitForAdapterReady(manifest.browserAdapter, connectionString, 60_000);
+  instancesRepo.update(id, { status: "running" });
+  return instancesRepo.get(id)!;
+}
+
+/** Extends (or clears, with null) an instance's expiry. */
+export function setInstanceTtl(id: string, auth: AuthContext, ttlMinutes: number | null): InstanceRow {
+  requireOwnedInstance(id, auth);
+  if (ttlMinutes === null) {
+    instancesRepo.update(id, { expires_at: null });
+  } else {
+    if (!Number.isFinite(ttlMinutes) || ttlMinutes < 5 || ttlMinutes > 60 * 24 * 30) {
+      badRequest("ttlMinutes must be between 5 and 43200 (30 days), or null to keep it forever");
+    }
+    instancesRepo.update(id, { expires_at: new Date(Date.now() + ttlMinutes * 60_000).toISOString() });
+  }
+  return instancesRepo.get(id)!;
+}
+
+/**
+ * Brings the metadata store back in line with what Docker actually has —
+ * run once at startup and on every scheduler tick. Fixes a stale host port
+ * (instances created before ports were pinned could be re-assigned one by
+ * Docker on restart), and marks instances whose container stopped or
+ * vanished, instead of showing them as "running" with a dead URL.
+ */
+export async function reconcileInstances(): Promise<void> {
+  for (const row of instancesRepo.list()) {
+    if (!row.container_id || row.status === "creating") continue;
+    const manifest = getManifest(row.engine);
+    if (!manifest) continue;
+    const actual = await inspectInstanceContainer(row.container_id, manifest.containerPort);
+    if (!actual) {
+      if (row.status !== "error") instancesRepo.update(row.id, { status: "error", error: "container no longer exists" });
+      continue;
+    }
+    const patch: Partial<InstanceRow> = {};
+    if (actual.hostPort && actual.hostPort !== row.host_port) patch.host_port = actual.hostPort;
+    if (row.status === "running" && !actual.running) patch.status = "stopped";
+    if (row.status === "stopped" && actual.running) patch.status = "running";
+    if (Object.keys(patch).length) instancesRepo.update(row.id, patch);
+  }
+}
+
+/** Deletes every ephemeral instance whose TTL has passed. Best-effort per instance. */
+export async function expireInstances(): Promise<string[]> {
+  const expired = instancesRepo.listExpired(new Date().toISOString());
+  const removed: string[] = [];
+  for (const row of expired) {
+    try {
+      await deleteInstance(row.id, { kind: "admin" });
+      removed.push(row.id);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`[wharf] failed to expire instance ${row.id}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return removed;
 }
 
 /**
@@ -312,12 +446,16 @@ export async function waitForInstanceRunning(id: string, timeoutMs = 90_000): Pr
  * Synchronous from the caller's perspective: this doesn't return until the
  * new instance is fully running AND has the source's data, not just created.
  */
-export async function createBranch(sourceId: string, auth: AuthContext, name?: string): Promise<InstanceRow> {
+export async function createBranch(
+  sourceId: string,
+  auth: AuthContext,
+  name?: string,
+  opts: { ttlMinutes?: number } = {}
+): Promise<InstanceRow> {
   const source = requireRunningInstance(sourceId, auth);
   const manifest = getManifest(source.engine);
   if (!manifest) throw new Error(`unknown engine: ${source.engine}`);
 
-  const backup = await createBackup(source);
   const branchName = name?.trim() || `${source.name}-branch-${Date.now()}`;
   // seed: false — the branch's data is about to come entirely from the
   // restore below. Sample data seeded here first would create the same
@@ -329,10 +467,16 @@ export async function createBranch(sourceId: string, auth: AuthContext, name?: s
   const branch = await createInstance(branchName, source.engine, source.owner_id, source.version, {
     seed: false,
     tls: Boolean(source.tls_enabled),
+    flavor: source.flavor ?? undefined,
+    ttlMinutes: opts.ttlMinutes,
+    parentId: source.id,
   });
 
   try {
-    const ready = await waitForInstanceRunning(branch.id);
+    // Dump the source while the branch's container is still booting — the
+    // two are independent, so a branch costs max(dump, boot) + restore
+    // rather than dump + boot + restore.
+    const [backup, ready] = await Promise.all([createBackup(source), waitForInstanceRunning(branch.id)]);
     await restoreBackupInto(ready, backup);
     return instancesRepo.get(branch.id)!;
   } catch (err) {

@@ -42,6 +42,14 @@ export interface BrowserAdapter {
   ): Promise<QueryResult>;
   /** Postgres: raw SQL. MongoDB: { collection, filter } encoded as JSON string. */
   runQuery(connectionString: string, query: string): Promise<QueryResult>;
+  /**
+   * Runs a query that is guaranteed not to change anything — enforced by the
+   * engine itself (a READ ONLY transaction, ClickHouse's readonly setting,
+   * a find-only Mongo path, a read-command allowlist for Redis), not by
+   * pattern-matching the query text. Used by ask-your-data, read-scoped
+   * tokens, and the MCP server's run_query tool.
+   */
+  runReadOnlyQuery(connectionString: string, query: string): Promise<QueryResult>;
   /** Compact plain-text schema summary, used as LLM context for natural-language queries. */
   getSchemaContext(connectionString: string): Promise<string>;
   /**

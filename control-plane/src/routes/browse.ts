@@ -6,7 +6,7 @@ import { getManifest } from "../manifests/registry.js";
 import { askEnabled, generateQuery, listModels } from "../ask.js";
 import { usersRepo } from "../db.js";
 import { parseCsv, parseJsonRows } from "../import.js";
-import { requireWriteAccess, type AuthContext } from "../auth.js";
+import { isReadOnly, requireWriteAccess, type AuthContext } from "../auth.js";
 import { recordAudit } from "../audit.js";
 import { alertSlowQuery } from "../alerts.js";
 
@@ -78,19 +78,20 @@ browseRouter.get("/instances/:id/browse/objects/:name/rows", async (req, res) =>
 
 browseRouter.post("/instances/:id/browse/query", async (req, res) => {
   try {
-    // Raw query text can't be safely classified read-vs-write across 5
-    // different engines' syntaxes, so a read-scoped token doesn't get this
-    // endpoint at all — it gets the structured read paths (objects/rows)
-    // and ask-your-data (already read-only by construction) instead.
-    requireWriteAccess(req.auth!);
+    // A read-scoped token (or an explicit readOnly: true) runs through the
+    // adapter's engine-enforced read-only path — a READ ONLY transaction,
+    // ClickHouse readonly=1, a Redis read-command allowlist — rather than
+    // being refused outright or trusted to only send SELECTs.
     const { adapter, connectionString, name } = adapterFor(req.params.id, req.auth!);
-    const { query } = req.body ?? {};
+    const { query, readOnly } = req.body ?? {};
     if (typeof query !== "string" || !query.trim()) {
       res.status(400).json({ error: "query is required" });
       return;
     }
+    const auth = req.auth!;
+    const forceReadOnly = readOnly === true || isReadOnly(auth);
     const startedAt = Date.now();
-    const result = await adapter.runQuery(connectionString, query);
+    const result = forceReadOnly ? await adapter.runReadOnlyQuery(connectionString, query) : await adapter.runQuery(connectionString, query);
     const durationMs = Date.now() - startedAt;
     recordAudit(req.params.id, req.auth!, "query", query.length > 200 ? `${query.slice(0, 200)}…` : query);
     void alertSlowQuery(req.params.id, name, durationMs, query);
@@ -182,7 +183,8 @@ browseRouter.post("/instances/:id/ask", async (req, res) => {
 
     const schemaContext = await adapter.getSchemaContext(connectionString);
     const generated = await generateQuery(model, engine, schemaContext, question);
-    const result = await adapter.runQuery(connectionString, generated.query);
+    // Never trust the model's output to be read-only — the engine enforces it.
+    const result = await adapter.runReadOnlyQuery(connectionString, generated.query);
     res.json({ query: generated.query, explanation: generated.explanation, result, model });
   } catch (err) {
     const status = (err as Error & { status?: number }).status ?? 500;

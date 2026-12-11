@@ -6,6 +6,17 @@ export interface InstanceSecrets {
 
 export type BrowserAdapterId = "postgres" | "mongodb" | "mysql" | "redis" | "clickhouse";
 
+export interface EngineFlavor {
+  id: string;
+  label: string;
+  description: string;
+  image(version: string): string;
+  /** Server args appended at start (e.g. ["-c", "shared_preload_libraries=..."]). */
+  serverArgs?: string[];
+  /** Statements run once after the instance is first ready (e.g. CREATE EXTENSION vector). */
+  initStatements?: string[];
+}
+
 export interface ServiceManifest {
   /** Stable engine id, also used as the docker image family and API value. */
   id: string;
@@ -19,6 +30,14 @@ export interface ServiceManifest {
   dataPath: string;
   /** Overrides the image's default command — needed when a secret can only be passed as a CLI flag (e.g. Redis's --requirepass). */
   command?(secrets: InstanceSecrets): string[];
+  /** The image's own default server command — needed to append extra server args when no `command` override exists. */
+  defaultCommand?: string[];
+  /**
+   * Alternative images of the same engine with extensions preinstalled
+   * (e.g. pgvector, PostGIS). The first entry is the default. Each one is a
+   * real upstream image — Wharf never builds or forks engine images.
+   */
+  flavors?: EngineFlavor[];
   makeSecrets(instanceId: string): InstanceSecrets;
   env(secrets: InstanceSecrets): Record<string, string>;
   connectionString(secrets: InstanceSecrets, host: string, port: number): string;

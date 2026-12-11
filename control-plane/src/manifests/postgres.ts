@@ -8,9 +8,46 @@ function genPassword(): string {
 export const postgresManifest: ServiceManifest = {
   id: "postgres",
   displayName: "PostgreSQL",
-  versions: ["16", "15", "14"],
-  defaultVersion: "16",
+  versions: ["17", "16", "15", "14"],
+  defaultVersion: "17",
   image: (version) => `postgres:${version}-alpine`,
+  defaultCommand: ["postgres"],
+  // pg_stat_statements is preloaded on every flavor — it powers the Insights
+  // tab's slow-query view, and costs next to nothing to keep on.
+  flavors: [
+    {
+      id: "standard",
+      label: "Standard",
+      description: "Official postgres image",
+      image: (v) => `postgres:${v}-alpine`,
+      serverArgs: ["-c", "shared_preload_libraries=pg_stat_statements"],
+      initStatements: ["CREATE EXTENSION IF NOT EXISTS pg_stat_statements"],
+    },
+    {
+      id: "pgvector",
+      label: "pgvector",
+      description: "Vector similarity search for embeddings and RAG",
+      image: (v) => `pgvector/pgvector:pg${v}`,
+      serverArgs: ["-c", "shared_preload_libraries=pg_stat_statements"],
+      initStatements: ["CREATE EXTENSION IF NOT EXISTS vector", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"],
+    },
+    {
+      id: "postgis",
+      label: "PostGIS",
+      description: "Geospatial types, indexes and functions",
+      image: (v) => `postgis/postgis:${v}-3.5-alpine`,
+      serverArgs: ["-c", "shared_preload_libraries=pg_stat_statements"],
+      initStatements: ["CREATE EXTENSION IF NOT EXISTS postgis", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"],
+    },
+    {
+      id: "timescaledb",
+      label: "TimescaleDB",
+      description: "Time-series hypertables and continuous aggregates",
+      image: (v) => `timescale/timescaledb:latest-pg${v}`,
+      serverArgs: ["-c", "shared_preload_libraries=timescaledb,pg_stat_statements"],
+      initStatements: ["CREATE EXTENSION IF NOT EXISTS timescaledb", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"],
+    },
+  ],
   containerPort: 5432,
   dataPath: "/var/lib/postgresql/data",
   makeSecrets: () => ({

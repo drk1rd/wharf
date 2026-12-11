@@ -130,6 +130,65 @@ if (!tlsColumns.some((c) => c.name === "tls_enabled")) {
   db.exec(`ALTER TABLE instances ADD COLUMN tls_enabled INTEGER NOT NULL DEFAULT 0`);
 }
 
+// Columns added in v0.2 — same additive, upgrade-safe migration pattern as above.
+function addColumnIfMissing(table: string, column: string, ddl: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+addColumnIfMissing("instances", "flavor", "flavor TEXT");
+addColumnIfMissing("instances", "expires_at", "expires_at TEXT");
+addColumnIfMissing("instances", "parent_id", "parent_id TEXT");
+addColumnIfMissing("backups", "remote_key", "remote_key TEXT");
+
+db.exec(`
+-- Personal access tokens: a user's own credential for the CLI, scripts and
+-- MCP clients, acting as that user (same visibility, same permissions).
+-- Only the hash is stored, like api_tokens.
+CREATE TABLE IF NOT EXISTS personal_tokens (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  name TEXT,
+  read_only INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT
+);
+`);
+
+export interface PersonalTokenRow {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  name: string | null;
+  read_only: number;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export const personalTokensRepo = {
+  insert(row: PersonalTokenRow) {
+    db.prepare(
+      `INSERT INTO personal_tokens (id, user_id, token_hash, name, read_only, created_at, last_used_at)
+       VALUES (@id, @user_id, @token_hash, @name, @read_only, @created_at, @last_used_at)`
+    ).run(row);
+  },
+  getByHash(tokenHash: string): PersonalTokenRow | undefined {
+    return db.prepare(`SELECT * FROM personal_tokens WHERE token_hash = ?`).get(tokenHash) as PersonalTokenRow | undefined;
+  },
+  listForUser(userId: string): PersonalTokenRow[] {
+    return db.prepare(`SELECT * FROM personal_tokens WHERE user_id = ? ORDER BY created_at DESC`).all(userId) as PersonalTokenRow[];
+  },
+  touch(id: string, at: string) {
+    db.prepare(`UPDATE personal_tokens SET last_used_at = ? WHERE id = ?`).run(at, id);
+  },
+  remove(id: string, userId: string) {
+    db.prepare(`DELETE FROM personal_tokens WHERE id = ? AND user_id = ?`).run(id, userId);
+  },
+  removeForUser(userId: string) {
+    db.prepare(`DELETE FROM personal_tokens WHERE user_id = ?`).run(userId);
+  },
+};
+
 export interface UserRow {
   id: string;
   email: string;
@@ -165,6 +224,12 @@ export interface InstanceRow {
   created_at: string;
   error: string | null;
   tls_enabled: number;
+  /** Engine flavor id (e.g. "pgvector") — null means the engine's default image. */
+  flavor?: string | null;
+  /** ISO time after which an ephemeral instance is deleted automatically. */
+  expires_at?: string | null;
+  /** The instance this one was branched from, if any. */
+  parent_id?: string | null;
 }
 
 export interface BackupRow {
@@ -173,6 +238,8 @@ export interface BackupRow {
   file_path: string;
   size_bytes: number;
   created_at: string;
+  /** Object key in the offsite (S3-compatible) bucket, once uploaded. */
+  remote_key?: string | null;
 }
 
 export interface BackupScheduleRow {
@@ -267,10 +334,12 @@ export const instancesRepo = {
     db.prepare(
       `INSERT INTO instances
         (id, owner_id, name, engine, version, status, container_id, volume_name, host_port,
-         username, password, database_name, cpu, memory_mb, disk_gb, created_at, error, tls_enabled)
+         username, password, database_name, cpu, memory_mb, disk_gb, created_at, error, tls_enabled,
+         flavor, expires_at, parent_id)
        VALUES (@id, @owner_id, @name, @engine, @version, @status, @container_id, @volume_name, @host_port,
-         @username, @password, @database_name, @cpu, @memory_mb, @disk_gb, @created_at, @error, @tls_enabled)`
-    ).run(row);
+         @username, @password, @database_name, @cpu, @memory_mb, @disk_gb, @created_at, @error, @tls_enabled,
+         @flavor, @expires_at, @parent_id)`
+    ).run({ flavor: null, expires_at: null, parent_id: null, ...row });
   },
   update(id: string, patch: Partial<InstanceRow>) {
     const fields = Object.keys(patch);
@@ -299,6 +368,14 @@ export const instancesRepo = {
   listOwnedBy(ownerId: string): InstanceRow[] {
     return db.prepare(`SELECT * FROM instances WHERE owner_id = ?`).all(ownerId) as InstanceRow[];
   },
+  /** Host ports already recorded against any instance — never handed out twice. */
+  takenPorts(): Set<number> {
+    const rows = db.prepare(`SELECT host_port FROM instances WHERE host_port IS NOT NULL`).all() as { host_port: number }[];
+    return new Set(rows.map((r) => r.host_port));
+  },
+  listExpired(nowIso: string): InstanceRow[] {
+    return db.prepare(`SELECT * FROM instances WHERE expires_at IS NOT NULL AND expires_at <= ?`).all(nowIso) as InstanceRow[];
+  },
   countOwnedBy(ownerId: string): number {
     return (db.prepare(`SELECT COUNT(*) AS n FROM instances WHERE owner_id = ?`).get(ownerId) as { n: number }).n;
   },
@@ -310,9 +387,15 @@ export const instancesRepo = {
 export const backupsRepo = {
   insert(row: BackupRow) {
     db.prepare(
-      `INSERT INTO backups (id, instance_id, file_path, size_bytes, created_at)
-       VALUES (@id, @instance_id, @file_path, @size_bytes, @created_at)`
-    ).run(row);
+      `INSERT INTO backups (id, instance_id, file_path, size_bytes, created_at, remote_key)
+       VALUES (@id, @instance_id, @file_path, @size_bytes, @created_at, @remote_key)`
+    ).run({ remote_key: null, ...row });
+  },
+  update(id: string, patch: Partial<BackupRow>) {
+    const fields = Object.keys(patch);
+    if (fields.length === 0) return;
+    const setClause = fields.map((f) => `${f} = @${f}`).join(", ");
+    db.prepare(`UPDATE backups SET ${setClause} WHERE id = @id`).run({ ...patch, id });
   },
   listForInstance(instanceId: string): BackupRow[] {
     return db
