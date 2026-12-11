@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { startTestServer, Client } from "../testing/harness.js";
 
 // No WHARF_TOKEN in this file's env — exercises the mandatory first-boot
-// setup flow described in README.md and PLAN.md: no anonymous bootstrap
+// setup flow described in the security docs: no anonymous bootstrap
 // window anymore, the very first account is forced through signup and
 // automatically becomes superadmin.
 const server = await startTestServer();

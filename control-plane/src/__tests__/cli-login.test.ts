@@ -51,7 +51,7 @@ test("whoami reports the signed-in account, including superadmin status", async 
 
 test("list works using the stored session, with no WHARF_TOKEN involved", async () => {
   const { stdout } = await cli(["list"]);
-  assert.match(stdout, /No instances yet/);
+  assert.match(stdout, /No databases yet/);
 });
 
 test("a second signup is a regular, non-superadmin account", async () => {
@@ -104,7 +104,7 @@ test("WHARF_TOKEN actually wins over a saved session, not just in whoami's messa
   await fs.writeFile(sessionPath, JSON.stringify(sessions));
 
   const withToken = await cli(["list"], { WHARF_TOKEN: ADMIN_TOKEN });
-  assert.match(withToken.stdout, /No instances yet/);
+  assert.match(withToken.stdout, /No databases yet/);
 
   // Without the token, that same now-broken session correctly fails.
   await assert.rejects(cli(["list"]));

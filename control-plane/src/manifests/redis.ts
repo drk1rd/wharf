@@ -30,6 +30,6 @@ export const redisManifest: ServiceManifest = {
   // dump, but no equivalent stdin-based restore path — restoring an RDB file
   // means replacing it on disk and restarting the server, which doesn't fit
   // the generic exec-dump/exec-restore mechanism the other engines use. Left
-  // out rather than shipped half-working; see PLAN.md.
+  // out rather than shipped half-working.
   resourceDefaults: { cpu: "0.5", memoryMb: 256, diskGb: 1 },
 };

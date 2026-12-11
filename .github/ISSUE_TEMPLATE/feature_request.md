@@ -20,7 +20,7 @@ Wharf is built for two people on the same instance: someone who just wants a URL
 
 **Does this fit the project's scope?**
 
-Wharf is deliberately *not* a general PaaS (no app hosting, no cron jobs, no template catalog) — see [`PLAN.md`](../../PLAN.md) §3 for the full non-goals list. If you're not sure whether this fits, say so — that's a fine thing to ask about rather than assume.
+Wharf is deliberately *not* a general PaaS (no app hosting, no cron jobs, no template catalog) — see the [comparison](https://wharf.drk1rd.com/compare/) for what it is and isn't. If you're not sure whether this fits, say so — that's a fine thing to ask about rather than assume.
 
 **Anything else**
 

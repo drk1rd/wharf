@@ -1,25 +1,32 @@
-# Wharf landing page
+# wharf.drk1rd.com
 
-A single self-contained static page (`index.html` + `assets/`) — no build step, no framework, no dependency on the rest of this monorepo. It's the marketing front door for the project, separate from `web/` (the actual product UI).
+Static files, served as-is. Most of this folder is generated, so don't edit the generated files by hand:
 
-## Preview locally
+| Path | Source |
+|---|---|
+| `index.html` | `tools/sitegen/home.html` |
+| `docs/` | `docs/*.md` at the repository root |
+| `guides/`, `compare/` | `tools/sitegen/pages/*.md` |
+| `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `404.html`, `_headers` | generated |
+| `install.sh` | copied from the repository root |
+| `assets/`, `favicon.svg` | hand-written, edit here |
+
+Regenerate after changing any source:
 
 ```bash
-cd landing
-python3 -m http.server 4321
-# open http://localhost:4321
+cd tools/sitegen && npm install && npm run build
 ```
 
-Any static file server works — there's nothing to build.
+## Cloudflare Pages
 
-## Deploy
+- Build command: none
+- Build output directory: `landing`
+- Custom domain: `wharf.drk1rd.com`
 
-Point any static host at this directory as the site root:
+`_headers` sets caching and security headers, and serves `install.sh` as text.
 
-- **GitHub Pages**: repo Settings → Pages → deploy from a branch, folder `/landing` (or push this folder's contents to a `gh-pages` branch).
-- **Vercel / Netlify / Cloudflare Pages**: set the project root to `landing/`, leave the build command empty, output directory `.`.
-- **Anything else**: it's two files and an `assets/` folder — `scp` it to any web server's document root and it works.
+## Preview
 
-## Editing
-
-Everything is in `index.html` — content, styles, and the one small copy-button script are inline by design, so the whole page stays a single file to review or diff. Fonts load from Google Fonts (the only external request the page makes); screenshots live in `assets/` and are copies of `docs/screenshots/` at the repo root — update both places if the product UI changes enough to make them stale.
+```bash
+npx http-server landing -p 4321
+```

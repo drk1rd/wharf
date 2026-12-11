@@ -24,7 +24,7 @@ In scope: the control plane (`control-plane/`), the web UI (`web/`), the CLI (`c
 
 ## Known, documented gaps
 
-Some things are deliberately not built yet, and are already written down rather than hidden — see `PLAN.md` §10 ("Security & isolation"). As of this writing, that includes: no encryption at rest for the SQLite metadata store, and self-hosting relies on whatever TLS termination you put in front of it (Wharf doesn't run its own gateway/TLS termination). These are real gaps, not solved problems — please don't report them as new findings, but do flag it if you find a way to actually exploit one of them.
+Some things are deliberately not built yet, and are written down rather than hidden (see the [security model](https://wharf.drk1rd.com/docs/security/) and the [roadmap](https://wharf.drk1rd.com/docs/roadmap/)). As of this writing, that includes: no encryption at rest for the SQLite metadata store; the web UI relies on whatever TLS termination you put in front of it; and Redis and ClickHouse connections have no TLS option. These are real gaps, not solved problems — please don't report them as new findings, but do flag it if you find a way to actually exploit one of them.
 
 ## Supported versions
 

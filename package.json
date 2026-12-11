@@ -1,16 +1,16 @@
 {
   "name": "wharf",
   "private": true,
-  "version": "0.1.0",
-  "description": "Wharf — spin up, browse, and connect to any database. One place, every engine.",
+  "version": "0.2.0",
+  "description": "Self-hosted databases done properly: Postgres, MySQL, MongoDB, Redis and ClickHouse with a data browser, offsite backups, branches and an MCP server.",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/drk1rd/alldb#readme",
+  "homepage": "https://wharf.drk1rd.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/drk1rd/alldb.git"
+    "url": "git+https://github.com/drk1rd/wharf.git"
   },
   "bugs": {
-    "url": "https://github.com/drk1rd/alldb/issues"
+    "url": "https://github.com/drk1rd/wharf/issues"
   },
   "keywords": [
     "database",

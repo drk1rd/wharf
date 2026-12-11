@@ -386,7 +386,7 @@ export async function expireInstances(): Promise<string[]> {
  * Live CPU/memory resize — no restart, no recreation, takes effect immediately
  * via the container's cgroup limits. Disk isn't resizable this way (a Docker
  * volume can't be live-grown without a migration), so it's deliberately not
- * part of this — see PLAN.md.
+ * part of this.
  */
 export async function resizeInstance(id: string, auth: AuthContext, opts: { cpu?: string; memoryMb?: number }): Promise<InstanceRow> {
   const row = requireRunningInstance(id, auth);
