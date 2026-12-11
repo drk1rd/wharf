@@ -3,6 +3,7 @@ import { api, type DeploymentSettings, type ManagedUser, type OpenRouterModel } 
 import { useAuth } from "../components/AuthProvider";
 import { useToast } from "../components/Toast";
 import { useConfirm } from "../components/ConfirmDialog";
+import { AccessTokensPanel } from "../components/AccessTokensPanel";
 
 export default function Settings() {
   const { user, setUser, logout } = useAuth();
@@ -125,7 +126,7 @@ export default function Settings() {
     <div>
       <div className="hero">
         <h1>Settings</h1>
-        <p>Your account and how Ask your data picks a model.</p>
+        <p>Your account, access tokens for agents and scripts, and how Ask your data picks a model.</p>
       </div>
 
       {user && (
@@ -146,6 +147,8 @@ export default function Settings() {
           </button>
         </section>
       )}
+
+      {user && <AccessTokensPanel />}
 
       {user?.isSuperadmin && deployment && (
         <section className="panel">

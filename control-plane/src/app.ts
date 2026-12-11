@@ -12,6 +12,7 @@ import { askEnabled } from "./ask.js";
 import { mcpRouter } from "./mcp.js";
 import { WHARF_VERSION } from "./version.js";
 import { offsiteEnabled } from "./s3.js";
+import { metricsRouter } from "./metrics.js";
 
 export function buildApp(): express.Express {
   const app = express();
@@ -33,6 +34,8 @@ export function buildApp(): express.Express {
   });
 
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  app.use("/", metricsRouter);
+  app.use("/api", metricsRouter);
 
   app.get("/api/config", (_req, res) => {
     res.json({ askEnabled: askEnabled(), needsSetup: needsSetup(), version: WHARF_VERSION, offsiteBackups: offsiteEnabled() });

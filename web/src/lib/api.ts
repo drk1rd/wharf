@@ -29,6 +29,7 @@ export interface Engine {
   versions: string[];
   defaultVersion: string;
   tlsSupported: boolean;
+  flavors: { id: string; label: string; description: string }[];
 }
 
 export interface Instance {
@@ -45,6 +46,31 @@ export interface Instance {
   tlsEnabled: boolean;
   backupSupported: boolean;
   backupSchedule: { intervalHours: number; retentionCount: number; lastRunAt: string | null } | null;
+  flavor: string | null;
+  expiresAt: string | null;
+  parentId: string | null;
+}
+
+export interface QueryInsights {
+  supported: boolean;
+  source: string;
+  reason?: string;
+  queries: { query: string; calls: number; totalMs: number; meanMs: number; rows: number | null }[];
+}
+
+export interface PersonalToken {
+  id: string;
+  name: string | null;
+  readOnly: boolean;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+export interface AppConfig {
+  askEnabled: boolean;
+  needsSetup: boolean;
+  version?: string;
+  offsiteBackups?: boolean;
 }
 
 export interface DeploymentSettings {
@@ -134,7 +160,11 @@ export interface OpenRouterModel {
 }
 
 export const api = {
-  getConfig: () => request<{ askEnabled: boolean; needsSetup: boolean }>("/config"),
+  getConfig: () => request<AppConfig>("/config"),
+  listPersonalTokens: () => request<PersonalToken[]>("/auth/tokens"),
+  mintPersonalToken: (name: string, readOnly: boolean) =>
+    request<PersonalToken & { token: string }>("/auth/tokens", { method: "POST", body: JSON.stringify({ name: name || undefined, readOnly }) }),
+  revokePersonalToken: (id: string) => request<void>(`/auth/tokens/${id}`, { method: "DELETE" }),
   getDeploymentSettings: () => request<DeploymentSettings>("/deployment-settings"),
   updateDeploymentSettings: (patch: { publicHost?: string; hostKind?: "ip" | "domain"; defaultTls?: boolean }) =>
     request<DeploymentSettings>("/deployment-settings", { method: "PATCH", body: JSON.stringify(patch) }),
@@ -151,8 +181,14 @@ export const api = {
   listEngines: () => request<Engine[]>("/engines"),
   listInstances: () => request<Instance[]>("/instances"),
   getInstance: (id: string) => request<Instance>(`/instances/${id}`),
-  createInstance: (name: string, engine: string, version?: string, tls?: boolean) =>
-    request<Instance>("/instances", { method: "POST", body: JSON.stringify({ name, engine, version, tls }) }),
+  createInstance: (name: string, engine: string, version?: string, tls?: boolean, opts: { flavor?: string; ttlMinutes?: number } = {}) =>
+    request<Instance>("/instances", { method: "POST", body: JSON.stringify({ name, engine, version, tls, ...opts }) }),
+  stopInstance: (id: string) => request<Instance>(`/instances/${id}/stop`, { method: "POST" }),
+  startInstance: (id: string) => request<Instance>(`/instances/${id}/start`, { method: "POST" }),
+  setTtl: (id: string, ttlMinutes: number | null) =>
+    request<Instance>(`/instances/${id}/ttl`, { method: "PATCH", body: JSON.stringify({ ttlMinutes }) }),
+  getInsights: (id: string) => request<QueryInsights>(`/instances/${id}/insights`),
+  backupDownloadUrl: (id: string, backupId: string) => `${BASE}/instances/${id}/backups/${backupId}/download`,
   caCertificate: () => request<string>("/tls/ca-certificate"),
   deleteInstance: (id: string) => request<void>(`/instances/${id}`, { method: "DELETE" }),
   getMetrics: (id: string) => request<ContainerStats>(`/instances/${id}/metrics`),
@@ -192,7 +228,8 @@ export const api = {
     }),
   revokeToken: (id: string, tokenId: string) => request<void>(`/instances/${id}/tokens/${tokenId}`, { method: "DELETE" }),
   listAuditLog: (id: string) => request<AuditLogEntry[]>(`/instances/${id}/audit-log`),
-  createBranch: (id: string, name?: string) => request<Instance>(`/instances/${id}/branches`, { method: "POST", body: JSON.stringify({ name }) }),
+  createBranch: (id: string, name?: string, ttlMinutes?: number) =>
+    request<Instance>(`/instances/${id}/branches`, { method: "POST", body: JSON.stringify({ name, ttlMinutes }) }),
 
   // Auto-generated per-table REST API (see control-plane/src/routes/tableApi.ts) —
   // used by the data browser's inline row editing, SQL engines only.

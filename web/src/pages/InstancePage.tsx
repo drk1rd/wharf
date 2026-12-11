@@ -10,9 +10,10 @@ import {
   type ContainerStats,
   type Instance,
   type OpenRouterModel,
+  type QueryInsights,
   type QueryResult,
 } from "../lib/api";
-import { formatBytes, formatPercent } from "../lib/format";
+import { formatBytes, formatPercent, formatRelative } from "../lib/format";
 import { downloadResultAsCsv, downloadResultAsJson } from "../lib/export";
 import { loadQueryHistory, pushQueryHistory } from "../lib/queryHistory";
 import { useToast } from "../components/Toast";
@@ -213,6 +214,26 @@ export default function InstancePage() {
     return () => clearInterval(interval);
   }, [refresh]);
 
+  async function handlePower(action: "stop" | "start") {
+    if (!id) return;
+    try {
+      setInstance(action === "stop" ? await api.stopInstance(id) : await api.startInstance(id));
+      toast.push(action === "stop" ? "Stopped. Data stays on its volume; start it again any time on the same port." : "Started.", "success");
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : String(err), "error");
+    }
+  }
+
+  async function handleKeep() {
+    if (!id) return;
+    try {
+      setInstance(await api.setTtl(id, null));
+      toast.push("This database will no longer expire.", "success");
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : String(err), "error");
+    }
+  }
+
   async function handleDelete() {
     if (!id) return;
     const ok = await confirmDialog({
@@ -250,11 +271,35 @@ export default function InstancePage() {
                 <LockIcon /> TLS
               </span>
             )}
+            {instance.flavor && instance.flavor !== "standard" && <span className="pill">{instance.flavor}</span>}
+            {instance.parentId && (
+              <Link to={`/instances/${instance.parentId}`} className="pill pill-muted" title="Open the database this was branched from">
+                branch of parent
+              </Link>
+            )}
+            {instance.expiresAt && (
+              <span className="pill pill-warn" title={new Date(instance.expiresAt).toLocaleString()}>
+                deletes itself {formatRelative(instance.expiresAt)}
+              </span>
+            )}
           </span>
         </div>
-        <button className="danger" onClick={handleDelete}>
-          Delete
-        </button>
+        <div className="header-actions">
+          {instance.expiresAt && (
+            <button className="ghost" onClick={handleKeep} title="Remove the expiry and keep this database">
+              Keep forever
+            </button>
+          )}
+          {instance.status === "running" && <button onClick={() => handlePower("stop")}>Stop</button>}
+          {instance.status === "stopped" && (
+            <button className="primary" onClick={() => handlePower("start")}>
+              Start
+            </button>
+          )}
+          <button className="danger" onClick={handleDelete}>
+            Delete
+          </button>
+        </div>
       </div>
 
       {instance.status === "creating" && (
@@ -264,6 +309,9 @@ export default function InstancePage() {
         </div>
       )}
       {instance.status === "error" && <div className="banner error">Failed to provision: {instance.error}</div>}
+      {instance.status === "stopped" && (
+        <div className="banner info">Stopped. Its data is safe on its volume; Start brings it back on the same connection URL.</div>
+      )}
 
       {instance.status === "running" && (
         <>
@@ -1153,6 +1201,7 @@ function AdvancedView({ instance }: { instance: Instance }) {
   const confirmDialog = useConfirm();
   const navigate = useNavigate();
   const [branching, setBranching] = useState(false);
+  const [branchTtl, setBranchTtl] = useState("");
   const [stats, setStats] = useState<ContainerStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [logs, setLogs] = useState("");
@@ -1226,7 +1275,7 @@ function AdvancedView({ instance }: { instance: Instance }) {
     setBranching(true);
     try {
       toast.push("Creating a branch — this copies the current data into a new instance, can take a minute…", "success");
-      const branch = await api.createBranch(instance.id);
+      const branch = await api.createBranch(instance.id, undefined, branchTtl ? Number(branchTtl) : undefined);
       toast.push(`Branch "${branch.name}" is ready.`, "success");
       navigate(`/instances/${branch.id}`);
     } catch (err) {
@@ -1325,7 +1374,7 @@ function AdvancedView({ instance }: { instance: Instance }) {
     }
   }
 
-  const [advTab, setAdvTab] = useState<"overview" | "data" | "access" | "activity" | "logs">("overview");
+  const [advTab, setAdvTab] = useState<"overview" | "insights" | "data" | "access" | "activity" | "logs">("overview");
 
   return (
     <div className="advanced-view">
@@ -1333,6 +1382,7 @@ function AdvancedView({ instance }: { instance: Instance }) {
         sub
         tabs={[
           { id: "overview", label: "Overview" },
+          { id: "insights", label: "Insights" },
           { id: "data", label: "Backups & branching" },
           { id: "access", label: "Access" },
           { id: "activity", label: "Activity" },
@@ -1397,6 +1447,8 @@ function AdvancedView({ instance }: { instance: Instance }) {
       </>
       )}
 
+      {advTab === "insights" && <InsightsPanel instance={instance} />}
+
       {advTab === "data" && (
       <>
       <section className="panel">
@@ -1405,9 +1457,20 @@ function AdvancedView({ instance }: { instance: Instance }) {
           Creates a brand-new, fully independent instance starting from this one's current data — safe to test a risky query or
           migration against, without touching this instance. Takes a minute or two, since it provisions a whole new database.
         </p>
-        <button onClick={handleBranch} disabled={branching}>
-          {branching ? "Creating branch…" : "Create a branch"}
-        </button>
+        <div className="schedule-row">
+          <label>
+            Lifetime
+            <select value={branchTtl} onChange={(e) => setBranchTtl(e.target.value)} disabled={branching}>
+              <option value="">Keep until I delete it</option>
+              <option value="60">Delete after 1 hour</option>
+              <option value="1440">Delete after 1 day</option>
+              <option value="10080">Delete after 7 days</option>
+            </select>
+          </label>
+          <button onClick={handleBranch} disabled={branching}>
+            {branching ? "Creating branch…" : "Create a branch"}
+          </button>
+        </div>
       </section>
 
       <section className="panel">
@@ -1465,6 +1528,7 @@ function AdvancedView({ instance }: { instance: Instance }) {
               <tr>
                 <th>Created</th>
                 <th>Size</th>
+                <th>Stored</th>
                 <th></th>
               </tr>
             </thead>
@@ -1474,6 +1538,20 @@ function AdvancedView({ instance }: { instance: Instance }) {
                   <td>{new Date(b.created_at).toLocaleString()}</td>
                   <td>{formatBytes(b.size_bytes)}</td>
                   <td>
+                    {b.offsite ? (
+                      <span className="pill pill-ok" style={{ marginLeft: 0 }} title="Also copied to S3-compatible storage">
+                        offsite
+                      </span>
+                    ) : (
+                      <span className="pill pill-muted" style={{ marginLeft: 0 }} title="Only on this server's disk">
+                        this server
+                      </span>
+                    )}
+                  </td>
+                  <td className="row-actions">
+                    <a className="button-link" href={api.backupDownloadUrl(instance.id, b.id)} download>
+                      Download
+                    </a>
                     <button onClick={() => handleRestore(b.id)} disabled={busy}>
                       Restore
                     </button>
@@ -1492,8 +1570,9 @@ function AdvancedView({ instance }: { instance: Instance }) {
       <section className="panel">
         <h2>API tokens</h2>
         <p className="empty">
-          Scoped to this instance only — a "read" token can view data but not run queries, resize, back up, restore, or delete; a
-          "write" token can do everything to this instance except create new instances or manage its own tokens.
+          Scoped to this instance only. A "read" token can browse and run read-only queries (enforced by the database itself), but
+          can't write, resize, back up, restore, or delete. A "write" token can do everything to this instance except create new
+          instances or manage its own tokens.
         </p>
         {justMinted && (
           <div className="minted-token">
@@ -1607,6 +1686,69 @@ function AdvancedView({ instance }: { instance: Instance }) {
       </section>
       )}
     </div>
+  );
+}
+
+function InsightsPanel({ instance }: { instance: Instance }) {
+  const [data, setData] = useState<QueryInsights | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api
+      .getInsights(instance.id)
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+  }, [instance.id]);
+  useEffect(load, [load]);
+
+  const maxTotal = Math.max(1, ...(data?.queries ?? []).map((q) => q.totalMs));
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Slowest queries</h2>
+        <button className="ghost" onClick={load}>
+          Refresh
+        </button>
+      </div>
+      {error ? (
+        <p className="empty">Insights unavailable: {error}</p>
+      ) : !data ? (
+        <div className="skeleton" style={{ height: 120 }} />
+      ) : !data.supported ? (
+        <p className="empty">{data.reason}</p>
+      ) : data.queries.length === 0 ? (
+        <p className="empty">Nothing recorded yet. Run some queries and check back.</p>
+      ) : (
+        <>
+          <p className="empty">From {data.source}, ranked by total time spent.</p>
+          <table className="instance-table insights-table">
+            <thead>
+              <tr>
+                <th>Query</th>
+                <th className="num">Calls</th>
+                <th className="num">Mean</th>
+                <th className="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.queries.map((q, i) => (
+                <tr key={i}>
+                  <td className="query-cell">
+                    {q.query}
+                    <div className="insights-bar" style={{ width: `${Math.max(2, (q.totalMs / maxTotal) * 100)}%` }} />
+                  </td>
+                  <td className="num">{q.calls.toLocaleString()}</td>
+                  <td className="num">{q.meanMs.toFixed(2)} ms</td>
+                  <td className="num">{q.totalMs.toFixed(1)} ms</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
   );
 }
 

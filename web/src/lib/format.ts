@@ -8,3 +8,14 @@ export function formatBytes(bytes: number): string {
 export function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }
+
+/** "in 3h", "in 2d", "in 40m" — or "soon" for anything under a minute. */
+export function formatRelative(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 60_000) return "soon";
+  const mins = Math.round(ms / 60_000);
+  if (mins < 60) return `in ${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `in ${hours}h`;
+  return `in ${Math.round(hours / 24)}d`;
+}

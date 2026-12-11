@@ -99,3 +99,12 @@ test("unknown methods are JSON-RPC errors, unknown notifications are ignored", a
   const note = await mcp(token, { jsonrpc: "2.0", method: "notifications/whatever" });
   assert.equal(note.status, 202);
 });
+
+test("/metrics needs a superadmin or WHARF_METRICS_TOKEN, and speaks Prometheus", async () => {
+  const anon = await fetch(`${server.baseUrl}/metrics`);
+  assert.equal(anon.status, 401);
+  const res = await admin.get("/metrics");
+  assert.equal(res.status, 200);
+  assert.match(res.body, /# TYPE wharf_instances gauge/);
+  assert.match(res.body, /wharf_build_info\{version="[^"]+"\} 1/);
+});

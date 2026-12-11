@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Engine, type Instance } from "../lib/api";
 import { useToast } from "../components/Toast";
+import { formatRelative } from "../lib/format";
 
 // One consistent glyph for every engine card, not a set of five per-engine
 // mini-logos — trying to hand-draw five brand-accurate marks risks looking
@@ -38,15 +39,20 @@ function CreateInstanceModal({
   engine: Engine;
   defaultTls: boolean;
   onCancel: () => void;
-  onCreate: (name: string, version: string, tls: boolean) => void;
+  onCreate: (name: string, version: string, tls: boolean, opts: { flavor?: string; ttlMinutes?: number }) => void;
 }) {
   const [name, setName] = useState(defaultNameFor(engine.id));
   const [version, setVersion] = useState(engine.defaultVersion);
   const [tls, setTls] = useState(defaultTls && engine.tlsSupported);
+  const [flavor, setFlavor] = useState(engine.flavors[0]?.id ?? "");
+  const [ttl, setTtl] = useState<string>("");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    onCreate(name.trim() || defaultNameFor(engine.id), version, tls);
+    onCreate(name.trim() || defaultNameFor(engine.id), version, tls, {
+      flavor: flavor || undefined,
+      ttlMinutes: ttl ? Number(ttl) : undefined,
+    });
   }
 
   return (
@@ -70,6 +76,36 @@ function CreateInstanceModal({
               </select>
             </label>
           )}
+          {engine.flavors.length > 1 && (
+            <div className="field-label">
+              Extensions
+              <div className="flavor-grid" role="radiogroup">
+                {engine.flavors.map((f) => (
+                  <button
+                    type="button"
+                    key={f.id}
+                    role="radio"
+                    aria-checked={flavor === f.id}
+                    className={`flavor-option ${flavor === f.id ? "selected" : ""}`}
+                    onClick={() => setFlavor(f.id)}
+                  >
+                    <span className="flavor-label">{f.label}</span>
+                    <span className="flavor-desc">{f.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <label className="field-label">
+            Lifetime
+            <select className="model-filter" value={ttl} onChange={(e) => setTtl(e.target.value)}>
+              <option value="">Keep until I delete it</option>
+              <option value="60">Delete after 1 hour</option>
+              <option value="480">Delete after 8 hours</option>
+              <option value="1440">Delete after 1 day</option>
+              <option value="10080">Delete after 7 days</option>
+            </select>
+          </label>
           <label
             className="checkbox-row"
             style={{ marginBottom: 18, opacity: engine.tlsSupported ? 1 : 0.5 }}
@@ -137,10 +173,10 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function createInstance(engine: Engine, name: string, version: string, tls: boolean) {
+  async function createInstance(engine: Engine, name: string, version: string, tls: boolean, opts: { flavor?: string; ttlMinutes?: number } = {}) {
     setCreating(engine.id);
     try {
-      const instance = await api.createInstance(name, engine.id, version, tls);
+      const instance = await api.createInstance(name, engine.id, version, tls, opts);
       await refresh();
       navigate(`/instances/${instance.id}`);
     } catch (err) {
@@ -165,7 +201,7 @@ export default function Dashboard() {
     <div>
       <div className="hero">
         <h1>Your databases</h1>
-        <p>Create a Postgres, MySQL, ClickHouse, MongoDB, or Redis instance, get a connection URL, and browse the data — all in one place.</p>
+        <p>Create a Postgres, MySQL, ClickHouse, MongoDB, or Redis database on your own server, get a connection URL, and work with the data — all in one place.</p>
       </div>
 
       {instances !== null && instances.length > 0 && (
@@ -241,10 +277,10 @@ export default function Dashboard() {
           engine={configuring}
           defaultTls={tlsWanted}
           onCancel={() => setConfiguring(null)}
-          onCreate={(name, version, tls) => {
+          onCreate={(name, version, tls, opts) => {
             const engine = configuring;
             setConfiguring(null);
-            createInstance(engine, name, version, tls);
+            createInstance(engine, name, version, tls, opts);
           }}
         />
       )}
@@ -268,9 +304,18 @@ export default function Dashboard() {
             <tbody>
               {instances.map((instance) => (
                 <tr key={instance.id} onClick={() => navigate(`/instances/${instance.id}`)} className="row-link">
-                  <td className="instance-name">{instance.name}</td>
+                  <td className="instance-name">
+                    {instance.name}
+                    {instance.parentId && <span className="pill pill-muted" title="Branched from another database">branch</span>}
+                    {instance.expiresAt && (
+                      <span className="pill pill-warn" title={`Deletes itself ${new Date(instance.expiresAt).toLocaleString()}`}>
+                        expires {formatRelative(instance.expiresAt)}
+                      </span>
+                    )}
+                  </td>
                   <td>
                     {instance.engine} {instance.version}
+                    {instance.flavor && instance.flavor !== "standard" && <span className="pill">{instance.flavor}</span>}
                   </td>
                   <td>
                     <span className={`status status-${instance.status}`}>{instance.status}</span>
