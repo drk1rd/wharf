@@ -8,8 +8,8 @@ function genPassword(): string {
 export const mongodbManifest: ServiceManifest = {
   id: "mongodb",
   displayName: "MongoDB",
-  versions: ["7", "6"],
-  defaultVersion: "7",
+  versions: ["8", "7", "6"],
+  defaultVersion: "8",
   image: (version) => `mongo:${version}`,
   containerPort: 27017,
   dataPath: "/data/db",

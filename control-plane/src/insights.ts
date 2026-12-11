@@ -57,8 +57,12 @@ export async function getQueryInsights(row: InstanceRow): Promise<InsightsResult
         };
       }
       case "mysql": {
+        // performance_schema isn't readable by the app user. Wharf's MySQL
+        // manifest gives root the same password and only uses it internally
+        // (backups already run as root), never handing it to users.
+        const asRoot = connectionString.replace(/^mysql:\/\/[^:@/]+:/, "mysql://root:");
         const res = await adapter.runQuery(
-          connectionString,
+          asRoot,
           `SELECT DIGEST_TEXT AS query, COUNT_STAR AS calls, ROUND(SUM_TIMER_WAIT / 1e9, 2) AS total_ms,
                   ROUND(AVG_TIMER_WAIT / 1e9, 2) AS mean_ms, SUM_ROWS_SENT AS rows_sent
              FROM performance_schema.events_statements_summary_by_digest

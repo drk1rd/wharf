@@ -9,7 +9,7 @@ export const mysqlManifest: ServiceManifest = {
   id: "mysql",
   displayName: "MySQL",
   versions: ["8.4", "8.0"],
-  defaultVersion: "8.0",
+  defaultVersion: "8.4",
   image: (version) => `mysql:${version}`,
   containerPort: 3306,
   dataPath: "/var/lib/mysql",

@@ -107,3 +107,15 @@ test("ttl validation rejects nonsense", async () => {
   const bad = await client.post("/api/instances", { engine: "postgres", flavor: "not-a-flavor" });
   assert.equal(bad.status, 400);
 });
+
+test("insights work for MySQL, ClickHouse and Redis too", { skip, timeout: 400_000 }, async () => {
+  for (const engine of ["mysql", "clickhouse", "redis"]) {
+    const created = await client.post("/api/instances", { engine });
+    const instance = await waitRunning(created.body.id);
+    assert.equal(instance.status, "running", `${engine}: ${instance.error}`);
+    const insights = await client.get(`/api/instances/${instance.id}/insights`);
+    assert.equal(insights.status, 200);
+    assert.equal(insights.body.supported, true, `${engine}: ${insights.body.reason}`);
+    await client.delete(`/api/instances/${instance.id}`);
+  }
+});
